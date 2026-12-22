@@ -177,7 +177,14 @@ JARVIS follows one coordinated architecture containing 18 canonical modules.
 
 The modules work together through explicit interfaces and shared data contracts.
 
+
+
+
 3.1 Canonical Module Execution Flow
+
+JARVIS follows one coordinated architecture containing 18 canonical modules.
+
+The modules work together through explicit interfaces and shared data contracts. Normal tasks and parallel tasks must follow the same registered-tool, security, execution, observation, and verification requirements.
 
 USER INPUT
     |
@@ -202,60 +209,125 @@ USER INPUT
     v
 7. DEPENDENCY MANAGER
     |
-    +-------------------------------+
-    |                               |
-    v                               v
-8. TOOL REGISTRY             17. AGENT COORDINATOR
-    |                               |
-    v                               |
-9. TOOL ROUTER                       |
-    |                               |
-    +---------------+---------------+
-                    |
-                    v
-             10. SECURITY MANAGER
-                    |
-                    v
-             11. AUTOMATION ENGINE
-                    |
-                    v
-             12. OBSERVER
-                    |
-                    v
-             13. VERIFICATION ENGINE
-                    |
-          +---------+---------+
-          |                   |
-          v                   v
-       VERIFIED            FAILURE
-       SUCCESS                 |
-          |                   v
-          |            14. RECOVERY MANAGER
-          |                   |
-          |          +--------+--------+
-          |          |                 |
-          |          v                 v
-          |       SAFE RETRY      ROLLBACK REQUIRED
-          |                            |
-          |                            v
-          |                   15. ROLLBACK MANAGER
-          |                            |
-          |                            v
-          |                     RE-VERIFICATION
-          |                            |
-          +-------------+--------------+
-                        |
-                        v
-                16. WORKFLOW MEMORY
-                        |
-                        v
-                18. REPORTING ENGINE
-                        |
-                        v
-                    USER REPORT
+    +--------------------------------------+
+    |                                      |
+    v                                      v
+NORMAL TASK PATH                    PARALLEL TASK PATH
+    |                                      |
+    |                              17. AGENT COORDINATOR
+    |                                      |
+    |                              Identify independent tasks
+    |                                      |
+    |                              Assign scoped task contexts
+    |                                      |
+    |                              Coordinate eligible agents
+    |                                      |
+    |                              Each assigned task follows
+    |                              its own execution path
+    |                                      |
+    +------------------+-------------------+
+                       |
+                       v
+              TASK EXECUTION PATH
+                       |
+                       v
+              8. TOOL REGISTRY
+                       |
+                       v
+              9. TOOL ROUTER
+                       |
+                       v
+              10. SECURITY MANAGER
+                       |
+                       v
+              11. AUTOMATION ENGINE
+                       |
+                       v
+              12. OBSERVER
+                       |
+                       v
+              13. VERIFICATION ENGINE
+                       |
+             +---------+---------+
+             |                   |
+             v                   v
+       VERIFIED TASK        FAILED OR
+          RESULT          UNVERIFIED TASK
+             |                   |
+             |                   v
+             |           14. RECOVERY MANAGER
+             |                   |
+             |           +-------+-------+
+             |           |               |
+             |           v               v
+             |        SAFE RETRY    ROLLBACK REQUIRED
+             |                           |
+             |                           v
+             |                  15. ROLLBACK MANAGER
+             |                           |
+             |                           v
+             |                    RE-VERIFICATION
+             |                           |
+             +-------------+-------------+
+                           |
+                           v
+              PARALLEL RESULT AGGREGATION
+                           |
+                           v
+              17. AGENT COORDINATOR
+                           |
+                           v
+              Check task results, failures,
+              missing results, and conflicts
+                           |
+                           v
+              5. MISSION COMMANDER
+                           |
+                           v
+              MISSION-LEVEL VERIFICATION
+                           |
+                  +--------+--------+
+                  |                 |
+                  v                 v
+             VERIFIED          UNRESOLVED
+              MISSION            RESULT
+                  |                 |
+                  |                 v
+                  |          Recovery or rollback
+                  |          under security controls
+                  |                 |
+                  |                 v
+                  |          Re-verification
+                  |                 |
+                  +--------+--------+
+                           |
+                           v
+                  16. WORKFLOW MEMORY
+                           |
+                           v
+                  18. REPORTING ENGINE
+                           |
+                           v
+                       USER REPORT
 
-The diagram represents logical responsibilities and relationships. The detailed operation order and permitted dependencies must follow the System Boundaries and Module Interfaces documents.
+Execution and Security Rules:
 
+1. Every task must use tools registered in the Tool Registry.
+2. Every task must pass through the Tool Router and Security Manager before execution.
+3. Parallel agents must not bypass security, permissions, or approval requirements.
+4. Each parallel task must maintain its own task identity, execution context, authorization context, and evidence references.
+5. One agent's authorization must not automatically authorize another agent's task.
+6. The Automation Engine may execute only authorized operations.
+7. The Observer must collect evidence of actual execution outcomes.
+8. The Verification Engine must verify each task outcome using available evidence.
+9. Failed, incomplete, conflicting, or unverified task results must not be reported as successful.
+10. The Agent Coordinator must aggregate parallel task results and identify missing, failed, or conflicting results.
+11. The Mission Commander must not declare mission success while required tasks remain unresolved.
+12. Recovery and rollback operations must follow the same applicable security, authorization, observation, and verification requirements.
+13. Workflow Memory must store only eligible, verified, and policy-approved workflow information.
+14. Reporting Engine must report the verified mission outcome and clearly disclose unresolved limitations.
+
+The diagram represents logical responsibilities and relationships. Each parallel task follows its own authorized execution and verification path. The detailed operation order, interface contracts, permitted dependencies, and failure-handling rules must follow the System Boundaries and Module Interfaces documents.
 3.2 Canonical Module Registry
 
 The following 18 names are the official module names.
