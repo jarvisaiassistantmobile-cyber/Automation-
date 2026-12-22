@@ -171,7 +171,7 @@ Parallel coordination: Module 17, Agent Coordinator, coordinates eligible indepe
 14. Recovery Manager coordinates safe failure recovery.
 15. Rollback Manager restores previous state when an approved rollback is appropriate.
 16. Workflow Memory stores eligible verified workflow knowledge.
-17. Agent Coordinator manages safe parallel work.
+18. Agent Coordinator manages safe parallel work.
 18. Reporting Engine communicates actual mission outcomes.
 
 The architecture must preserve mission identifiers, task identifiers, correlation identifiers, authorization context, and execution evidence throughout the complete workflow.
