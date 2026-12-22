@@ -1,564 +1,1437 @@
 JARVIS SYSTEM BOUNDARIES AND ARCHITECTURAL DECISIONS
 
 Project: JARVIS Mobile AI Assistant
-Repository: jarvisaiassistantmobile-cyber/Automation-
-Related Document: ocs/01-JARVIS-MASTER-VISION.md
-Document Version: 1.0.0
-Status: Architecture Decision Specification
-Implementation Status: Not yet verified
+Repository: "jarvisaiassistantmobile-cyber/Automation-"
+Primary Branch: "main"
+Document: System Boundaries and Architectural Decisions
+Version: 2.0.0
+Status: Architecture Specification — Updated Draft
+Depends On: "01-JARVIS-MASTER-VISION.md"
+Next Document: "03-MODULE-INTERFACES-AND-DATA-CONTRACTS.md"
 
 ---
 
 1. PURPOSE
 
-This document defines the technical boundaries, responsibilities, communication rules, dependencies, and architectural decisions for the JARVIS system.
+This document defines the official system architecture boundaries, module ownership, dependency rules, execution responsibilities, and architectural decisions for JARVIS.
 
-Its purpose is to prevent:
+JARVIS must operate as one integrated Autonomous AI Operating System and Automation Agent.
 
-- Duplicate responsibilities across modules.
-- Circular dependencies.
-- Incompatible interfaces.
-- Uncontrolled direct tool execution.
-- Security bypasses.
-- Disconnected modules.
-- Unverified completion claims.
-- Uncontrolled changes to existing project architecture.
+It must not become a collection of disconnected modules that pass individual tests but fail to work together.
 
-Every future implementation must follow these boundaries unless an approved architectural change is documented.
+This document establishes:
 
-2. ARCHITECTURAL STYLE
+- The canonical module registry.
+- Responsibility and ownership of each module.
+- Allowed and forbidden dependencies.
+- Communication boundaries.
+- Mission and task lifecycle rules.
+- Security and permission boundaries.
+- Execution, observation, verification, and recovery responsibilities.
+- Parallel execution rules.
+- Android platform boundaries.
+- Architectural decisions that implementation must follow.
 
-JARVIS will use a modular, contract-driven architecture.
+This document defines intended architecture. It does not prove that the described modules have already been implemented.
 
-The system may initially be implemented as a modular application rather than immediately splitting everything into independent microservices.
+---
 
-This allows the project to remain manageable while preserving clear module boundaries.
+2. ARCHITECTURAL PRINCIPLES
 
-The architecture must support future extraction of independent services when justified by scalability, security, deployment, or reliability requirements.
+All modules and implementation decisions must follow these principles.
 
-Core principles:
+2.1 Single Integrated System
 
-1. Clear responsibility ownership.
-2. Explicit interfaces.
-3. Dependency inversion.
-4. Dependency injection.
-5. Versioned data contracts.
-6. Centralized policy enforcement.
-7. Observable execution.
-8. Testable components.
-9. Controlled state transitions.
-10. Backward-compatible evolution where practical.
+All modules must cooperate through defined interfaces.
 
-Do not introduce unnecessary distributed infrastructure during the initial implementation.
+No module should independently implement another module's primary responsibility.
 
-3. SYSTEM LAYERS
+2.2 Explicit Ownership
 
-The system is divided into the following logical layers.
+Every responsibility must have one canonical owning module.
 
-Layer A — User Experience
+Supporting modules may assist but must not create competing sources of truth.
+
+2.3 Contract-Based Communication
+
+Modules must communicate through documented and validated input/output contracts.
+
+Direct access to another module's private internal state is prohibited unless explicitly defined by an approved interface.
+
+2.4 Security by Design
+
+Security checks must be part of the execution architecture.
+
+No AI reasoning component, agent, tool, or adapter may bypass authorization requirements.
+
+2.5 Evidence-Based Completion
+
+A successful tool response does not automatically mean a task succeeded.
+
+Actual outcomes must be verified using appropriate evidence.
+
+2.6 Controlled Recovery
+
+Retries, repairs, and rollbacks must follow defined safety rules.
+
+Recovery must not silently overwrite user data or perform unauthorized actions.
+
+2.7 No Circular Dependencies
+
+The architecture must maintain a directed dependency structure.
+
+Circular module dependencies must be detected and rejected.
+
+2.8 Preserve Existing User Work
+
+Implementation must inspect existing files and state before changes.
+
+Backups or checkpoints must be created where appropriate.
+
+Unrelated files and user changes must not be overwritten or deleted.
+
+2.9 Telugu-First Interaction
+
+User-facing interaction, clarification, progress, error explanations, and final reports must support natural Telugu and English.
+
+Telugu is the preferred user-facing language.
+
+2.10 Integration Before Completion
+
+A module is not complete merely because its unit tests pass.
+
+Required contract, integration, security, failure-path, and end-to-end tests must also pass.
+
+---
+
+3. SYSTEM ARCHITECTURE OVERVIEW
+
+JARVIS follows a coordinated execution architecture.
+
+3.1 Canonical Execution Flow
+
+USER INPUT
+↓
+
+1. INPUT INTERFACE
+   ↓
+2. LANGUAGE PROCESSOR
+   ↓
+3. CLARIFICATION ENGINE
+   ↓
+4. AI BRAIN
+   ↓
+5. MISSION COMMANDER
+   ↓
+6. TASK PLANNER
+   ↓
+7. DEPENDENCY MANAGER
+   ↓
+8. TOOL REGISTRY
+   ↓
+9. TOOL ROUTER
+   ↓
+10. SECURITY MANAGER
+    ↓
+11. AUTOMATION ENGINE
+    ↓
+12. OBSERVER
+    ↓
+13. VERIFICATION ENGINE
+    ↓
+    SUCCESS / RECOVERY DECISION
+    ↓
+14. RECOVERY MANAGER
+    ↓
+15. ROLLBACK MANAGER — WHEN REQUIRED
+    ↓
+    RE-VERIFICATION
+    ↓
+16. WORKFLOW MEMORY — WHEN ELIGIBLE
+    ↓
+17. REPORTING ENGINE
+
+Parallel coordination: Module 17, Agent Coordinator, coordinates eligible independent tasks across the planning and execution lifecycle.
+
+3.2 Important Flow Rules
+
+1. Input Interface receives user input.
+2. Language Processor normalizes the input and identifies language-related information.
+3. Clarification Engine identifies missing, ambiguous, or conflicting information.
+4. AI Brain interprets the validated request and produces structured reasoning.
+5. Mission Commander owns the mission lifecycle.
+6. Task Planner creates the task plan.
+7. Dependency Manager validates dependencies and execution order.
+8. Tool Registry provides the authoritative catalogue of available tools.
+9. Tool Router selects suitable registered tools.
+10. Security Manager evaluates permissions and authorization.
+11. Automation Engine executes authorized tasks.
+12. Observer collects execution evidence and detects unexpected states.
+13. Verification Engine checks whether expected outcomes actually occurred.
+14. Recovery Manager coordinates safe failure recovery.
+15. Rollback Manager restores previous state when an approved rollback is appropriate.
+16. Workflow Memory stores eligible verified workflow knowledge.
+17. Agent Coordinator manages safe parallel work.
+18. Reporting Engine communicates actual mission outcomes.
+
+The architecture must preserve mission identifiers, task identifiers, correlation identifiers, authorization context, and execution evidence throughout the complete workflow.
+
+---
+
+4. CANONICAL MODULE REGISTRY
+
+The following 18 modules are the official architecture registry.
+
+Their names and ownership must remain consistent across all architecture documents and implementation.
+
+4.1 Input Interface
+
+Primary Responsibility: User interaction and input reception.
 
 Responsibilities:
 
-- Telugu and English text interaction.
-- Voice interaction.
-- Conversation presentation.
-- Mission dashboard.
-- Progress and status display.
-- User approval interface.
-- Error and result presentation.
+- Receive Telugu and English text input.
+- Receive supported voice input.
+- Manage user interaction sessions.
+- Accept follow-up messages.
+- Forward input to the Language Processor.
+- Support cancellation and interruption requests.
+- Preserve relevant interaction context.
+- Display or deliver user-facing interaction states.
 
-This layer must not directly execute privileged operations.
+Boundaries:
 
-Layer B — Input and Conversation
+- Must not independently decide mission execution.
+- Must not directly execute tools.
+- Must not bypass clarification or security requirements.
 
-Responsibilities:
+4.2 Language Processor
 
-- Normalize user input.
-- Manage conversation context.
-- Identify language.
-- Handle speech transcription.
-- Coordinate clarification.
-- Produce validated user requests.
-
-This layer must not bypass the mission lifecycle.
-
-Layer C — Intelligence and Planning
+Primary Responsibility: Language and input normalization.
 
 Responsibilities:
 
-- Intent understanding.
-- Reasoning.
-- Task decomposition.
-- Planning.
-- Dependency identification.
-- Expected-result definition.
+- Process Telugu, English, and supported mixed-language input.
+- Normalize recognized speech and text.
+- Identify language information.
+- Preserve the original user meaning.
+- Identify transcription uncertainty where available.
+- Produce structured language input for downstream reasoning.
+- Support natural-language output preparation where required.
 
-This layer proposes plans but does not independently execute privileged actions.
+Boundaries:
 
-Layer D — Orchestration
+- Must not independently authorize actions.
+- Must not invent missing user information.
+- Must not replace the Clarification Engine's responsibility.
 
-Responsibilities:
+4.3 Clarification Engine
 
-- Mission lifecycle.
-- Task scheduling.
-- Dependency coordination.
-- Execution coordination.
-- Cancellation.
-- Progress management.
-- Result aggregation.
-
-The Mission Commander owns mission-level coordination.
-
-Layer E — Capability and Integration
+Primary Responsibility: Missing information and ambiguity management.
 
 Responsibilities:
 
-- Tool registry.
-- Tool discovery.
-- Tool routing.
-- External service adapters.
-- Android capability adapters.
-- Browser and repository integrations.
+- Detect missing required information.
+- Detect ambiguous instructions.
+- Detect conflicting constraints.
+- Check available conversation context.
+- Identify whether a question is necessary.
+- Ask the smallest useful clarification question.
+- Process the user's clarification response.
+- Avoid repeatedly asking questions already answered.
+- Return a structured readiness decision.
 
-Every executable capability must be registered and validated.
+Boundaries:
 
-Layer F — Execution and Isolation
+- Must not silently invent important missing information.
+- Must not execute tools.
+- Must not approve risky actions.
+- Must not create an execution plan independently of the planning architecture.
 
-Responsibilities:
+4.4 AI Brain
 
-- Controlled execution.
-- Sandboxing where applicable.
-- Timeouts.
-- Cancellation.
-- Resource limits.
-- Execution event recording.
-
-This layer must not independently authorize risky operations.
-
-Layer G — Security and Policy
+Primary Responsibility: Intent understanding and reasoning.
 
 Responsibilities:
 
-- Authentication.
-- Authorization.
-- Permission evaluation.
-- Risk classification.
-- User approval.
-- Credential protection.
-- Security audit events.
+- Understand the user's actual goal.
+- Interpret context and constraints.
+- Separate facts from assumptions.
+- Identify uncertainty.
+- Produce structured task specifications.
+- Select suitable reasoning strategies.
+- Evaluate possible approaches.
+- Support planning decisions.
+- Recommend when further clarification is necessary.
 
-All applicable execution paths must pass through this layer.
+Boundaries:
 
-Layer H — Observation and Reliability
+- Must not bypass the Clarification Engine.
+- Must not directly execute restricted operations.
+- Must not bypass Security Manager.
+- Must not treat generated reasoning as proof of execution success.
 
-Responsibilities:
+4.5 Mission Commander
 
-- Execution observation.
-- Verification.
-- Error classification.
-- Retry decisions.
-- Recovery.
-- Rollback.
-- Evidence collection.
-
-Layer I — Persistence and Memory
+Primary Responsibility: Mission lifecycle ownership and coordination.
 
 Responsibilities:
 
-- Mission persistence.
-- Workflow memory.
-- Execution history.
-- Approved preferences.
-- Audit records.
-- Data lifecycle management.
+- Receive validated user goals.
+- Create unique mission identifiers.
+- Manage mission state.
+- Coordinate task lifecycle.
+- Coordinate the execution pipeline.
+- Handle cancellation.
+- Coordinate completion decisions.
+- Coordinate recovery outcomes.
+- Aggregate mission-level results.
+- Request final reporting.
 
-Sensitive information must be protected and retained only when justified.
+Boundaries:
 
-4. MODULE OWNERSHIP
+- Must not independently implement tool execution.
+- Must not bypass authorization.
+- Must not mark a mission successful without required verification evidence.
 
-Each responsibility must have one authoritative owner.
+4.6 Task Planner
 
-Module| Primary ownership
-Input Interface| User interaction
-Language Processor| Language and input normalization
-Clarification Engine| Missing information
-AI Brain| Intent and reasoning
-Mission Commander| Mission lifecycle
-Task Planner| Task decomposition
-Dependency Manager| Dependency graph
-Tool Registry| Capability definitions
-Tool Router| Tool selection
-Security Manager| Authorization and risk
-Automation Engine| Task execution
-Observer| Execution observation
-Verification Engine| Outcome verification
-Recovery Manager| Retry and repair coordination
-Rollback Manager| State restoration
-Workflow Memory| Reusable workflow knowledge
-Agent Coordinator| Parallel task coordination
-Reporting Engine| User-facing reports
+Primary Responsibility: Task decomposition and planning.
 
-Other modules may consume these capabilities but must not duplicate their authoritative responsibilities.
+Responsibilities:
 
-5. DEPENDENCY RULES
+- Break user goals into manageable tasks.
+- Define expected task outputs.
+- Identify task requirements.
+- Identify required capabilities.
+- Define verification conditions.
+- Identify possible failure points.
+- Prepare an execution plan.
+- Support plan revision when conditions change.
 
-The following dependency rules are mandatory.
+Boundaries:
 
-5.1 Allowed Direction
+- Must not execute tasks.
+- Must not authorize tools.
+- Must not ignore required dependencies.
+- Must not treat an unvalidated plan as executable.
 
-- User Interface depends on public application interfaces.
-- Input processing depends on conversation and language interfaces.
-- Mission Commander depends on planning and orchestration interfaces.
-- Planner depends on capability descriptions, not concrete tool implementations.
-- Tool Router depends on Tool Registry.
-- Execution Engine depends on approved execution interfaces.
-- Execution Engine requests authorization through Security Manager.
-- Observer consumes execution events.
-- Verification consumes expected outcomes and observed evidence.
-- Recovery consumes structured failure and verification results.
-- Reporting consumes mission and verification results.
-- Workflow Memory receives approved records through a defined memory interface.
+4.7 Dependency Manager
 
-5.2 Forbidden Dependencies
+Primary Responsibility: Dependency graph and execution ordering.
 
-- User Interface must not access database internals directly.
-- AI Brain must not bypass Security Manager.
-- Tool adapters must not independently change mission state.
-- Tool Router must not execute unregistered tools.
+Responsibilities:
+
+- Build task dependency graphs.
+- Identify prerequisite tasks.
+- Detect circular dependencies.
+- Determine valid execution order.
+- Identify independent tasks.
+- Identify blocked tasks.
+- Support dependency-aware parallel execution.
+- Propagate dependency failures.
+- Prevent premature execution.
+
+Boundaries:
+
+- Must not independently create user goals.
+- Must not execute tools.
+- Must not bypass task authorization.
+- Must not start dependent tasks before prerequisites are satisfied.
+
+4.8 Tool Registry
+
+Primary Responsibility: Authoritative tool and capability catalogue.
+
+Responsibilities:
+
+- Register approved tools.
+- Maintain unique tool identifiers.
+- Store tool descriptions.
+- Store input and output schemas.
+- Store required permissions.
+- Store risk classifications.
+- Store timeout policies.
+- Store retry policies.
+- Store availability information.
+- Store adapter references.
+- Validate tool registration.
+- Provide tool capability lookup.
+
+Boundaries:
+
+- Unknown or unregistered tools must not be executed.
+- Registration does not automatically authorize execution.
+- Tool definitions must be validated before use.
+
+4.9 Tool Router
+
+Primary Responsibility: Tool selection and routing.
+
+Responsibilities:
+
+- Match task requirements with registered capabilities.
+- Find suitable tools.
+- Validate tool inputs.
+- Check tool availability.
+- Produce routing decisions.
+- Handle routing failures.
+- Forward valid execution requests through the security boundary.
+
+Boundaries:
+
+- Must use Tool Registry definitions.
+- Must not execute unknown tools.
+- Must not bypass Security Manager.
+- Must not treat tool selection as execution authorization.
+
+4.10 Security Manager
+
+Primary Responsibility: Security, risk evaluation, permissions, and authorization.
+
+Responsibilities:
+
+- Evaluate action risk.
+- Check permission requirements.
+- Enforce least privilege.
+- Apply default-deny behavior where authorization is required.
+- Request explicit approval for restricted actions.
+- Validate approval decisions.
+- Reject expired or revoked approvals.
+- Verify that approval matches the exact action and relevant parameters.
+- Protect credentials and sensitive information.
+- Record security-relevant events.
+- Reject unauthorized execution requests.
+
+Boundaries:
+
+- No module may bypass this module's required authorization checks.
+- Approval for one action must not automatically authorize a different action.
+- Missing or invalid authorization must not be interpreted as approval.
+- AI-generated decisions must not replace security enforcement.
+
+4.11 Automation Engine
+
+Primary Responsibility: Controlled task execution.
+
+Responsibilities:
+
+- Execute validated and authorized tasks.
+- Coordinate tool adapters.
+- Track execution state.
+- Enforce timeouts.
+- Support safe cancellation.
+- Enforce idempotency where required.
+- Record execution events.
+- Return structured execution results.
+- Handle execution boundaries.
+- Report execution failures.
+
+Boundaries:
+
+- Must execute only authorized operations.
+- Must not invent tool capabilities.
+- Must not independently declare final mission success.
+- Must not silently repeat non-idempotent operations.
+
+4.12 Observer
+
+Primary Responsibility: Execution observation and evidence collection.
+
+Responsibilities:
+
+- Observe task execution.
+- Collect execution events.
+- Track relevant execution states.
+- Detect unexpected states.
+- Detect timeouts and failures.
+- Monitor tool responses.
+- Collect execution evidence.
+- Provide evidence to the Verification Engine.
+
+Boundaries:
+
+- Must not silently modify protected resources.
+- Must not treat a tool response as verified completion.
+- Must not replace the Verification Engine's outcome decision.
+
+4.13 Verification Engine
+
+Primary Responsibility: Actual outcome verification.
+
+Responsibilities:
+
+- Compare expected and actual outcomes.
+- Verify task results.
+- Validate generated artifacts.
+- Validate supported application states.
+- Validate test results.
+- Verify external operations using available evidence.
+- Detect incomplete or partial results.
+- Produce structured verification reports.
+
+Boundaries:
+
+- Must not report success without sufficient evidence.
+- Must distinguish failed verification from execution failure.
+- Must not independently perform unauthorized repair operations.
+
+4.14 Recovery Manager
+
+Primary Responsibility: Failure classification and recovery coordination.
+
+Responsibilities:
+
+- Classify failures.
+- Preserve original error information.
+- Identify likely failure causes.
+- Determine whether retry is safe.
+- Check retry eligibility.
+- Propose bounded repair actions.
+- Coordinate repair attempts.
+- Enforce retry limits.
+- Coordinate re-verification.
+- Escalate unresolved failures.
+
+Boundaries:
+
+- Must not perform unapproved destructive repairs.
+- Must not retry non-idempotent operations without appropriate safeguards.
+- Must not declare recovery successful before verification.
+- Must not silently remove original error evidence.
+
+4.15 Rollback Manager
+
+Primary Responsibility: Checkpoints and state restoration.
+
+Responsibilities:
+
+- Create checkpoints where appropriate.
+- Validate checkpoint integrity.
+- Track reversible operations.
+- Restore supported previous states.
+- Coordinate rollback execution.
+- Verify restored state.
+- Report rollback failures.
+- Preserve recovery evidence.
+
+Boundaries:
+
+- Must not assume every operation is reversible.
+- Must not overwrite protected user data without authorization.
+- Must not claim rollback success without verification.
+- Must preserve original state information wherever possible.
+
+4.16 Workflow Memory
+
+Primary Responsibility: Controlled reusable workflow knowledge.
+
+Responsibilities:
+
+- Store eligible successful workflow patterns.
+- Store verified outcomes.
+- Store reusable tool-selection knowledge.
+- Store verified recovery procedures.
+- Retrieve relevant previous workflows.
+- Track workflow versions and provenance.
+- Prevent duplicate records where required.
+- Support correction and deletion of stored workflow records.
+
+Boundaries:
+
+- Failed or unverified workflows must not be treated as successful reusable knowledge.
+- Secrets, passwords, access tokens, and unnecessary private information must not be stored.
 - Memory must not override current user instructions.
-- Observer must not secretly execute repair actions.
-- Recovery must not bypass permission checks.
-- Reporting must not convert an unverified result into success.
-- Parallel agents must not bypass shared authorization policy.
+- Memory must not bypass current permission checks.
 
-5.3 Circular Dependency Prevention
+4.17 Agent Coordinator
 
-A module must not import another module that directly or indirectly imports it.
+Primary Responsibility: Controlled parallel task and agent coordination.
 
-Shared data contracts must be placed in an appropriate common contract layer.
+Responsibilities:
 
-Dependency cycles must be detected through automated architecture checks where practical.
+- Divide eligible independent tasks.
+- Assign scoped responsibilities.
+- Track agent status.
+- Coordinate task outputs.
+- Detect conflicting results.
+- Coordinate shared resources.
+- Enforce common security rules.
+- Aggregate parallel results.
+- Report failed or incomplete agent work.
 
-6. MODULE COMMUNICATION CONTRACT
+Boundaries:
 
-Modules must communicate using explicit request and response contracts.
+- Agents must not independently bypass Security Manager.
+- Agents must not access another mission's private state without authorization.
+- Shared resources must be protected.
+- Parallel execution must respect dependency constraints.
+- Parallelism must not compromise correctness or security.
 
-Every inter-module request should include:
+4.18 Reporting Engine
 
-- request_id
-- mission_id
-- task_id where applicable
-- contract_version
-- timestamp
-- correlation_id
-- caller identity
-- validated payload
+Primary Responsibility: User-facing mission and execution reporting.
 
-Every response should include:
+Responsibilities:
 
-- request_id
-- status
-- result
-- structured error when applicable
-- evidence references where applicable
-- timestamp
+- Report actual mission outcomes.
+- Explain task progress.
+- Report completed and incomplete tasks.
+- Explain failures.
+- Explain blocked operations.
+- Report approval requirements.
+- Summarize verification evidence.
+- Summarize recovery and rollback outcomes.
+- Provide natural Telugu and English responses.
+- Distinguish verified results from assumptions or estimates.
 
-Contracts must reject malformed or unsupported inputs.
+Boundaries:
 
-Unknown fields must be handled according to the relevant schema compatibility policy.
+- Must not fabricate progress.
+- Must not claim unverified success.
+- Must not expose secrets or protected information.
+- Must preserve the actual mission status.
 
-Do not silently reinterpret incompatible payloads.
+---
 
-7. CANONICAL STATUS MODEL
+5. MODULE LAYER BOUNDARIES
 
-The system must use consistent status values.
+The architecture is divided into logical responsibility layers.
 
-Mission statuses:
+5.1 User Interaction Layer
 
-- CREATED
-- UNDERSTANDING
-- NEEDS_CLARIFICATION
-- PLANNED
-- AWAITING_APPROVAL
-- AUTHORIZED
-- EXECUTING
-- VERIFYING
-- RECOVERING
-- SUCCEEDED
-- PARTIALLY_SUCCEEDED
-- FAILED
-- CANCELLED
-- ROLLED_BACK
+Modules:
 
-Task statuses must represent the same lifecycle at task level where applicable.
+- Input Interface
+- Language Processor
 
-Status transitions must be validated by the authoritative state manager.
+Purpose:
 
-A module must not independently mark another module's task as successful.
+Receive and normalize user input and prepare it for understanding.
 
-8. SECURITY BOUNDARIES
+5.2 Understanding and Decision Layer
 
-Security policy is enforced centrally.
+Modules:
 
-The system must use:
+- Clarification Engine
+- AI Brain
 
-- Least privilege.
-- Explicit capability scopes.
-- Input validation.
-- Output validation.
+Purpose:
+
+Identify missing information, understand intent, and prepare structured reasoning.
+
+5.3 Mission Planning and Coordination Layer
+
+Modules:
+
+- Mission Commander
+- Task Planner
+- Dependency Manager
+- Agent Coordinator
+
+Purpose:
+
+Manage missions, decompose goals, validate dependencies, and coordinate parallel work.
+
+5.4 Capability and Routing Layer
+
+Modules:
+
+- Tool Registry
+- Tool Router
+
+Purpose:
+
+Define available capabilities and select suitable registered tools.
+
+5.5 Security and Execution Layer
+
+Modules:
+
+- Security Manager
+- Automation Engine
+
+Purpose:
+
+Enforce authorization and execute approved operations.
+
+5.6 Observation and Verification Layer
+
+Modules:
+
+- Observer
+- Verification Engine
+
+Purpose:
+
+Collect execution evidence and determine actual outcomes.
+
+5.7 Recovery Layer
+
+Modules:
+
+- Recovery Manager
+- Rollback Manager
+
+Purpose:
+
+Coordinate safe retries, repairs, and state restoration.
+
+5.8 Knowledge and Reporting Layer
+
+Modules:
+
+- Workflow Memory
+- Reporting Engine
+
+Purpose:
+
+Store eligible verified workflow knowledge and communicate actual outcomes.
+
+---
+
+6. MODULE DEPENDENCY RULES
+
+6.1 Allowed Dependency Principles
+
+1. Input Interface may call Language Processor.
+2. Language Processor may provide normalized input to Clarification Engine and AI Brain.
+3. Clarification Engine may provide readiness and missing-information results to the reasoning and mission coordination flow.
+4. AI Brain may provide structured intent and reasoning output to Mission Commander.
+5. Mission Commander may coordinate Task Planner and Dependency Manager.
+6. Task Planner may request dependency analysis from Dependency Manager.
+7. Dependency Manager may provide execution ordering to Mission Commander and Agent Coordinator.
+8. Tool Router may query Tool Registry.
+9. Tool Router must pass execution requests through Security Manager.
+10. Security Manager may authorize or deny execution requests.
+11. Automation Engine may execute only appropriately authorized requests.
+12. Observer may collect evidence from Automation Engine and supported execution adapters.
+13. Verification Engine may consume Observer evidence and expected task conditions.
+14. Recovery Manager may consume failure and verification information.
+15. Rollback Manager may receive approved rollback coordination requests.
+16. Verification Engine must verify recovery or rollback outcomes where applicable.
+17. Workflow Memory may receive eligible verified workflow records.
+18. Reporting Engine may consume mission, task, execution, verification, and recovery results.
+19. Agent Coordinator may coordinate independent tasks using the defined planning, security, execution, and verification interfaces.
+
+6.2 Forbidden Dependencies
+
+The following are prohibited:
+
+- AI Brain directly bypassing Security Manager.
+- Tool Router directly bypassing authorization.
+- Automation Engine executing unregistered tools.
+- Workflow Memory authorizing operations.
+- Reporting Engine changing mission status to create a success result.
+- Observer silently performing protected modifications.
+- Recovery Manager bypassing required permissions.
+- Rollback Manager restoring data without required authorization.
+- Parallel agents bypassing common security rules.
+- Input Interface directly executing tools.
+- A module directly modifying another module's private state without an approved contract.
+
+6.3 Dependency Injection
+
+Modules should use explicit dependency injection or equivalent controlled interfaces.
+
+Avoid hidden global dependencies.
+
+Avoid circular imports and circular runtime dependencies.
+
+Module dependencies must be testable and replaceable where appropriate.
+
+---
+
+7. CANONICAL MISSION AND TASK STATUS MODEL
+
+Mission and task lifecycle status values must use one consistent canonical vocabulary.
+
+7.1 Canonical Status Values
+
+1. "CREATED"
+2. "UNDERSTANDING"
+3. "NEEDS_CLARIFICATION"
+4. "PLANNED"
+5. "AWAITING_APPROVAL"
+6. "AUTHORIZED"
+7. "EXECUTING"
+8. "VERIFYING"
+9. "RECOVERING"
+10. "SUCCEEDED"
+11. "PARTIALLY_SUCCEEDED"
+12. "FAILED"
+13. "CANCELLED"
+14. "ROLLED_BACK"
+
+These are the canonical Mission and Task lifecycle statuses.
+
+7.2 Status Definitions
+
+CREATED: Mission or task has been created.
+
+UNDERSTANDING: Input and mission intent are being processed.
+
+NEEDS_CLARIFICATION: Required information is missing, ambiguous, or conflicting.
+
+PLANNED: A valid execution plan is available.
+
+AWAITING_APPROVAL: Required user authorization has not yet been received.
+
+AUTHORIZED: Required authorization has been validated.
+
+EXECUTING: Authorized execution is in progress.
+
+VERIFYING: Actual outcome is being checked.
+
+RECOVERING: An eligible failure recovery process is in progress.
+
+SUCCEEDED: Required outcome has been verified successfully.
+
+PARTIALLY_SUCCEEDED: Some required work succeeded, but the complete goal was not achieved.
+
+FAILED: The mission or task failed and no successful recovery completed.
+
+CANCELLED: Execution was cancelled according to applicable cancellation rules.
+
+ROLLED_BACK: A supported rollback completed and its resulting state was verified.
+
+7.3 Status Separation Rules
+
+The following are not Mission or Task lifecycle statuses:
+
+- "READY"
+- "RUNNING"
+- "STARTED"
+- "VERIFICATION_FAILED"
+- "APPROVAL_APPROVED"
+- "APPROVAL_DENIED"
+
+They must be represented using the appropriate canonical status, supporting state, event, or separate status namespace.
+
+For example:
+
+- "READY" is a Clarification Engine readiness result.
+- "RUNNING" is a presentation label for "EXECUTING".
+- "VERIFICATION_FAILED" is represented by Verification Status "FAILED".
+- Approval outcomes belong to the Approval Status namespace.
+
+7.4 Verification Status Namespace
+
+Use these separate values:
+
+- "PENDING"
+- "PASSED"
+- "FAILED"
+- "INCONCLUSIVE"
+- "NOT_APPLICABLE"
+
+Verification status must not replace Mission or Task lifecycle status.
+
+7.5 Tool Availability Status Namespace
+
+Use:
+
+- "AVAILABLE"
+- "UNAVAILABLE"
+- "DISABLED"
+- "DEGRADED"
+- "UNKNOWN"
+
+Tool availability must not be confused with authorization.
+
+7.6 Approval Status Namespace
+
+Use:
+
+- "NOT_REQUIRED"
+- "PENDING"
+- "APPROVED"
+- "DENIED"
+- "EXPIRED"
+- "REVOKED"
+
+Approval status must remain distinct from mission and task status.
+
+7.7 Status Transition Rules
+
+- A mission must be created before it enters later lifecycle states.
+- Clarification must be resolved before planning when required information is essential.
+- A valid plan must exist before execution.
+- Required approvals must be validated before restricted execution.
+- Execution must be observed.
+- Verification must occur before successful completion.
+- Recovery must follow a classified failure.
+- Retry must respect safety and idempotency requirements.
+- Rollback must be verified.
+- Invalid state transitions must be rejected and recorded.
+
+---
+
+8. MISSION LIFECYCLE OWNERSHIP
+
+Mission Commander is the authoritative owner of mission lifecycle state.
+
+8.1 Mission Creation
+
+Mission Commander creates the mission and assigns a unique "mission_id".
+
+8.2 Understanding
+
+Input and language processing prepare the user request.
+
+Clarification Engine identifies whether required information is missing.
+
+AI Brain interprets the validated request.
+
+8.3 Planning
+
+Task Planner produces the task plan.
+
+Dependency Manager validates task ordering and dependencies.
+
+Mission Commander accepts or rejects the proposed plan.
+
+8.4 Authorization
+
+Tool Router identifies suitable registered capabilities.
+
+Security Manager evaluates required permissions and approval conditions.
+
+Execution cannot proceed until required authorization is valid.
+
+8.5 Execution
+
+Automation Engine executes authorized tasks.
+
+Observer collects execution events and evidence.
+
+8.6 Verification
+
+Verification Engine compares expected outcomes with actual evidence.
+
+Mission Commander uses the verification result to determine the next mission state.
+
+8.7 Recovery
+
+Recovery Manager evaluates eligible recovery actions.
+
+Rollback Manager restores supported previous state when required and authorized.
+
+Verification Engine checks the resulting state.
+
+8.8 Completion
+
+Mission Commander determines the final mission status.
+
+Reporting Engine communicates the verified outcome.
+
+Workflow Memory may store eligible successful workflow knowledge.
+
+---
+
+9. EXECUTION AND SECURITY BOUNDARIES
+
+9.1 Tool Execution Boundary
+
+All tool execution must pass through the defined architecture.
+
+A tool must have:
+
+- Registered identity.
+- Valid input schema.
+- Output contract.
+- Permission requirements.
 - Risk classification.
-- User approval for sensitive operations.
-- Secret redaction.
-- Secure credential storage.
-- Audit logging.
-- Safe timeout handling.
+- Availability information.
+- Timeout policy.
+- Retry policy.
+- Execution adapter.
+- Verification strategy.
 
-Approval must be associated with the exact action, target, and relevant parameters.
+9.2 Authorization Boundary
 
-Changing important parameters after approval requires a new authorization decision.
+Security Manager is the authoritative authorization decision point.
 
-A missing or invalid authorization must result in rejection.
+Authorization must be:
 
-External content and tool outputs must be treated as untrusted data.
+- Explicit where required.
+- Valid at execution time.
+- Bound to the intended operation.
+- Bound to relevant parameters.
+- Rejected when expired or revoked.
+- Re-evaluated when the operation materially changes.
 
-9. EXECUTION BOUNDARIES
+9.3 Sensitive Operations
 
-The Automation Engine is the controlled execution entry point.
+Require the applicable approval for:
+
+- Deleting or overwriting important data.
+- Sending messages or publishing content.
+- Financial transactions or purchases.
+- Changing account or security settings.
+- Accessing sensitive personal information.
+- Installing software.
+- Performing irreversible operations.
+- Changing protected system settings.
+
+9.4 Untrusted Input Boundary
+
+External websites, downloaded files, tool outputs, generated code, and third-party content must be treated as untrusted input.
+
+They must not override JARVIS security policy or user authorization requirements.
+
+9.5 Credential Boundary
+
+Credentials and secrets must not be embedded in ordinary source files or exposed in logs.
+
+Use appropriate secure storage and redact sensitive values from reports.
+
+---
+
+10. OBSERVATION AND VERIFICATION BOUNDARIES
+
+10.1 Observer Ownership
+
+Observer owns execution observation and evidence collection.
+
+It must capture relevant:
+
+- Execution events.
+- Tool responses.
+- Timeouts.
+- Unexpected states.
+- Error information.
+- Execution identifiers.
+- Available result evidence.
+
+10.2 Verification Engine Ownership
+
+Verification Engine owns the decision about whether expected outcomes were achieved.
+
+It must distinguish:
+
+- Verified success.
+- Verified failure.
+- Inconclusive result.
+- Not applicable verification.
+- Partial completion.
+
+10.3 No Fake Success Rule
+
+A successful API response, tool response, or generated output must not automatically be treated as verified completion.
+
+The required outcome must be checked independently wherever supported.
+
+---
+
+11. RECOVERY AND ROLLBACK BOUNDARIES
+
+11.1 Recovery Manager
+
+Recovery Manager owns failure classification and recovery coordination.
+
+It must evaluate:
+
+- Failure type.
+- Retry safety.
+- Idempotency.
+- Retry limits.
+- Required permissions.
+- Possible data loss.
+- Repair eligibility.
+- Expected recovery outcome.
+
+11.2 Rollback Manager
+
+Rollback Manager owns checkpoint and restoration responsibilities.
 
 It must:
 
-1. Receive a validated task.
-2. Confirm that the tool is registered.
-3. Validate the tool input.
-4. Request the required authorization.
-5. Enforce execution limits.
-6. Execute through the appropriate adapter.
-7. Capture the actual result.
-8. Emit structured events.
-9. Return a structured execution result.
+- Validate checkpoint availability.
+- Validate checkpoint integrity.
+- Check rollback eligibility.
+- Respect authorization requirements.
+- Preserve relevant evidence.
+- Verify the restored state.
 
-It must not:
+11.3 Recovery Rules
 
-- Execute arbitrary unregistered tools.
-- Ignore timeout policies.
-- Hide failures.
-- Claim verification without evidence.
-- Store secrets in logs.
-- Retry non-idempotent operations without checking safety.
+- Preserve the original error.
+- Never retry blindly.
+- Never repeat non-idempotent actions without safeguards.
+- Never exceed configured retry limits.
+- Never silently perform destructive repairs.
+- Re-verify every repair or rollback result.
+- Report unresolved failures honestly.
 
-10. RETRY, REPAIR, AND ROLLBACK BOUNDARIES
+11.4 Recovery Failure
 
-The system must distinguish between:
+If recovery fails, the final state must accurately report failure or partial success.
 
-- Retrying the same operation.
-- Repairing a failed operation.
-- Rolling back an earlier change.
+A recovery attempt must never automatically count as a successful recovery.
 
-These are different operations and must have separate policies.
-
-Before retrying, determine whether the operation is idempotent or whether duplicate effects are possible.
-
-Before repair, inspect the current state and identify affected resources.
-
-Before rollback, verify that a valid checkpoint or reversible operation exists.
-
-A failed rollback must be reported as a failure.
-
-Preserve the original failure information even when a recovery attempt also fails.
-
-11. MEMORY BOUNDARIES
-
-Memory must be accessed through defined interfaces.
-
-The system should distinguish:
-
-- Conversation context.
-- Mission state.
-- Execution history.
-- Reusable workflow memory.
-- User-approved preferences.
-- Security audit records.
-
-Do not mix temporary execution state with permanent workflow knowledge.
-
-Store a workflow as reusable knowledge only after its result has been verified and the applicable retention policy is satisfied.
-
-Memory must not store passwords, API keys, access tokens, or unnecessary sensitive data.
+---
 
 12. PARALLEL EXECUTION BOUNDARIES
 
-Parallel execution is permitted only when task dependencies and resource constraints allow it.
+Agent Coordinator manages parallel work.
 
-Each parallel task must have:
+12.1 Eligible Parallel Tasks
 
-- A unique task identifier.
-- A defined scope.
-- Declared inputs and outputs.
-- Resource limits.
-- Permission boundaries.
-- Completion conditions.
+Tasks may execute concurrently only when:
 
-Tasks that modify the same resource must be coordinated.
+- Their dependencies permit parallel execution.
+- Their resource requirements are compatible.
+- Their security permissions are valid.
+- Shared resource conflicts are controlled.
+- Their outputs can be safely coordinated.
 
-The Agent Coordinator must aggregate and validate results before reporting mission completion.
+12.2 Isolation Requirements
 
-A partial agent success must not be reported as total mission success.
+- Each mission must maintain an independent execution context.
+- Each task must have a unique identifier.
+- Agent responsibilities must be scoped.
+- Shared resources must be protected.
+- Permission context must not be shared beyond its authorized scope.
+- Cancellation and failure must propagate according to defined policies.
 
-13. EXTERNAL INTEGRATION BOUNDARIES
+12.3 Result Aggregation
 
-Every external integration must use a dedicated adapter.
+Agent Coordinator must collect all relevant agent results.
 
-An adapter must define:
+Mission Commander must not declare overall success while required task results remain unresolved.
 
-- Supported operations.
-- Input schema.
-- Output schema.
-- Authentication requirements.
-- Permission requirements.
-- Timeout behavior.
-- Retry behavior.
-- Error mapping.
-- Verification strategy.
+Parallel execution must never weaken verification or authorization requirements.
 
-External providers may be unavailable, rate-limited, or change their APIs.
+---
 
-The system must handle these conditions without corrupting mission state.
+13. WORKFLOW MEMORY BOUNDARIES
 
-No integration should be advertised as operational until its configuration and tests confirm availability.
+Workflow Memory stores reusable knowledge, not unrestricted execution authority.
+
+13.1 Storage Eligibility
+
+A workflow may be considered for storage only when:
+
+- Its result has been verified.
+- Its provenance is available.
+- Its stored information follows privacy rules.
+- It does not contain secrets.
+- Its version and relevant conditions are recorded.
+
+13.2 Retrieval Rules
+
+Retrieved workflows are suggestions or reusable knowledge.
+
+Before reuse, JARVIS must check:
+
+- Current user intent.
+- Current environment.
+- Current tool availability.
+- Current permissions.
+- Current approval requirements.
+- Current verification conditions.
+
+A previously successful workflow does not automatically authorize a new execution.
+
+---
 
 14. ANDROID PLATFORM BOUNDARIES
 
-Android functionality must be implemented through supported platform APIs and explicitly granted permissions.
+The final product target is a standalone native Android application.
 
-The system must separate:
+Android functionality must use supported platform APIs and permissions.
 
-- Application UI.
-- Voice and microphone access.
-- Background services.
+Potential capabilities include:
+
+- Voice input and speech output.
+- Wake-word activation.
+- Supported background services.
+- Application interaction.
 - Accessibility integration.
 - Screen capture.
-- Notification access.
-- Application launching.
-- Device-control capabilities.
+- Notifications.
+- Supported device settings and controls.
 
-The application must explain why a permission is required.
+Rules:
 
-Unsupported or restricted operations must return clear capability errors.
+1. Respect Android permission requirements.
+2. Request user consent where required.
+3. Handle revoked permissions safely.
+4. Respect background execution restrictions.
+5. Protect screen and application data.
+6. Do not claim unsupported device operations.
+7. Distinguish emulator tests from physical-device tests.
+8. Report unavailable capabilities accurately.
 
-Do not promise unrestricted control over Android system settings.
+No Android capability may bypass the central security architecture.
 
-Background execution and wake-word behavior must respect Android lifecycle and battery restrictions.
+---
 
-15. CONFIGURATION AND ENVIRONMENT BOUNDARIES
+15. ERROR PROPAGATION AND EVENT MANAGEMENT
 
-Separate:
+Modules must return structured results and errors.
 
-- Development configuration.
-- Test configuration.
-- Production configuration.
-- Device-specific configuration.
-- Secret configuration.
+A result should preserve relevant:
 
-Do not commit production secrets.
+- "mission_id"
+- "task_id"
+- "execution_id"
+- "correlation_id"
+- Module identity.
+- Operation identity.
+- Status.
+- Output.
+- Error information.
+- Timestamp.
+- Evidence references.
 
-Use validated configuration schemas.
+15.1 Error Rules
 
-Missing required configuration must produce a clear startup error rather than silently selecting unsafe defaults.
+- Errors must not be silently discarded.
+- Original errors must be preserved during recovery.
+- Sensitive information must be redacted.
+- Failure information must propagate to the appropriate owning module.
+- A module must not convert an unresolved failure into success.
 
-16. ERROR OWNERSHIP
+15.2 Event Rules
 
-Every error must have an authoritative owner.
+Important events should include:
 
-Examples:
+- Mission created.
+- Clarification requested.
+- Clarification completed.
+- Plan created.
+- Dependency validated.
+- Tool selected.
+- Approval requested.
+- Approval granted or denied.
+- Execution started.
+- Execution completed or failed.
+- Verification completed.
+- Recovery started.
+- Rollback started or completed.
+- Mission completed or cancelled.
 
-- Invalid user request: Input and Clarification layer.
-- Planning failure: Planner.
-- Unknown tool: Tool Registry or Router.
-- Permission denial: Security Manager.
-- Execution failure: Automation Engine.
-- Incorrect outcome: Verification Engine.
-- Repair failure: Recovery Manager.
-- Persistence failure: Persistence layer.
-- Integration outage: Relevant adapter.
+Events must retain appropriate correlation identifiers.
 
-Errors must preserve their original cause and include safe diagnostic context.
+---
 
-17. ARCHITECTURAL DECISION RECORDS
+16. ARCHITECTURAL DECISIONS
 
-Important architecture decisions must be documented.
+The following decisions are mandatory unless a future reviewed architecture change explicitly replaces them.
 
-Each decision record should include:
+AD-001 — Canonical Module Count
 
-- Decision identifier.
-- Date.
-- Context.
-- Problem.
-- Options considered.
-- Selected decision.
-- Reasons.
-- Consequences.
-- Risks.
-- Validation status.
+The architecture contains exactly 18 canonical modules defined in Section 4.
 
-A future architectural change must update the relevant decision record.
+AD-002 — Single Module Ownership
 
-Do not silently change module ownership or security boundaries.
+Every primary responsibility has one canonical owner.
 
-18. QUALITY GATES
+AD-003 — Explicit Interfaces
 
-Before a module is accepted:
+Modules communicate through documented contracts.
 
-1. Its ownership must be clear.
-2. Its public interface must be documented.
-3. Its dependencies must be reviewed.
-4. Its data contracts must be validated.
-5. Its unit tests must pass.
-6. Its integration tests must pass.
-7. Its failure behavior must be tested.
-8. Its security boundaries must be tested.
-9. Its documentation must be updated.
+AD-004 — No Circular Dependencies
 
-Before a phase is accepted, verify cross-module integration.
+Circular dependencies are prohibited.
 
-Passing isolated tests is not sufficient.
+AD-005 — Security Gate
 
-19. CODING AGENT IMPLEMENTATION RULES
+Restricted execution must pass through Security Manager.
 
-Any Coding Agent working with this document must:
+AD-006 — Registered Tools Only
 
-1. Read the Master Vision and this document.
-2. Inspect the current repository.
-3. Identify existing implementation before proposing changes.
-4. Respect the defined module boundaries.
-5. Avoid creating duplicate modules.
-6. Avoid circular dependencies.
-7. Use explicit interfaces.
-8. Preserve existing user work.
-9. Avoid unrelated changes.
-10. Never bypass authorization.
-11. Add tests for new behavior.
-12. Run relevant tests.
-13. Report actual evidence.
-14. Identify any architectural conflict.
-15. Stop and request clarification when a required decision is missing.
+Tool execution must use registered and validated capabilities.
 
-This document is an architecture specification, not proof that the architecture has already been implemented.
+AD-007 — Verification Before Success
+
+Mission success requires appropriate outcome verification.
+
+AD-008 — Recovery Separation
+
+Recovery Manager and Rollback Manager have separate responsibilities.
+
+AD-009 — Observation Separation
+
+Observer collects evidence; Verification Engine determines outcome validity.
+
+AD-010 — Mission Lifecycle Ownership
+
+Mission Commander owns mission-level lifecycle state.
+
+AD-011 — Parallel Coordination
+
+Agent Coordinator owns parallel task and agent coordination.
+
+AD-012 — Workflow Memory Restrictions
+
+Workflow Memory stores eligible knowledge but never grants execution authorization.
+
+AD-013 — Reporting Integrity
+
+Reporting Engine reports actual results and must not fabricate completion.
+
+AD-014 — Telugu-First Interaction
+
+Telugu is the preferred user-facing language, with English support.
+
+AD-015 — Native Android Target
+
+The final product is intended to be a standalone native Android application.
+
+AD-016 — GitHub-First Development
+
+Architecture, implementation changes, reviews, and project documentation must follow the GitHub-first workflow.
+
+AD-017 — Evidence-Based Quality
+
+A feature cannot be marked complete without applicable verification evidence.
+
+AD-018 — Preserve User Work
+
+Existing user data and changes must be protected during implementation.
+
+---
+
+17. CROSS-DOCUMENT CONSISTENCY RULES
+
+All architecture documents must use the same canonical module names.
+
+17.1 Document 01 — Master Vision
+
+Must describe the same 18-module architecture and the same overall execution principles.
+
+Legacy descriptive names must map to the canonical names:
+
+- Automation Execution Engine → Automation Engine
+- Security and Permission Manager → Security Manager
+- Error Detection and Self-Repair → Recovery Manager
+- Rollback and Recovery → Rollback Manager
+- Parallel Agent Coordinator → Agent Coordinator
+
+Input Interface and Language Processor must be explicitly represented.
+
+17.2 Document 03 — Module Interfaces and Data Contracts
+
+Must define interfaces for all 18 canonical modules.
+
+The interfaces must respect ownership and dependency boundaries in this document.
+
+17.3 Document 04 — Security Principles and Permission Model
+
+Must define security responsibilities and permission boundaries consistent with Security Manager and the other module responsibilities.
+
+17.4 Document 05 — Testing and Quality Strategy
+
+Must define tests for all 18 modules.
+
+It must verify the integrated execution paths, security enforcement, verification, recovery, rollback, parallel execution, and end-to-end behavior.
+
+17.5 Consistency Requirement
+
+A change to a canonical module name, interface, status, permission boundary, or execution flow must trigger a review of all affected architecture documents.
+
+No document should silently introduce a conflicting module or status definition.
+
+---
+
+18. IMPLEMENTATION RULES FOR CODING AGENTS
+
+Every Coding Agent working on JARVIS must:
+
+1. Read the relevant architecture documents.
+2. Inspect the existing repository and source files.
+3. Identify the canonical module involved.
+4. Respect the module's defined responsibility.
+5. Check allowed dependencies.
+6. Avoid duplicate modules.
+7. Avoid circular dependencies.
+8. Use documented interfaces.
+9. Preserve existing user work.
+10. Create backups or checkpoints where appropriate.
+11. Never bypass authorization.
+12. Add tests for new behavior.
+13. Run relevant tests.
+14. Verify module integration.
+15. Report actual evidence.
+16. Identify architecture conflicts.
+17. Stop and request clarification when a required decision is missing.
+18. Avoid unrelated changes.
+19. Never claim completion without verification.
+
+Architecture documents must be treated as specifications, not proof of implementation.
+
+---
+
+19. ARCHITECTURE CHANGE MANAGEMENT
+
+Architectural changes must be controlled.
+
+Every proposed change must include:
+
+- Change identifier.
+- Reason for change.
+- Affected modules.
+- Affected interfaces.
+- Dependency impact.
+- Security impact.
+- Status-model impact.
+- Testing impact.
+- Compatibility considerations.
+- Migration requirements where applicable.
+
+Changes must be reviewed against all affected architecture documents.
+
+Do not silently change the canonical module registry.
+
+Do not introduce a new canonical module without explicitly reviewing module ownership and system-wide integration impact.
+
+---
 
 20. ACCEPTANCE CRITERIA
 
-This architecture document is accepted as a project specification when:
+This document is accepted as an architecture specification when:
 
-- Module ownership is explicit.
-- Layer boundaries are defined.
+- All 18 canonical modules are defined.
+- Module responsibilities are explicit.
+- Module boundaries are defined.
 - Allowed dependencies are documented.
 - Forbidden dependencies are documented.
-- Communication contracts are defined.
+- Execution flow is defined.
+- Mission lifecycle ownership is explicit.
+- Canonical status values are defined.
+- Verification, tool availability, and approval statuses are separated.
 - Security boundaries are explicit.
-- Execution and recovery responsibilities are separated.
-- Android platform constraints are acknowledged.
-- Testing gates are defined.
+- Execution and authorization responsibilities are separated.
+- Observation and verification responsibilities are separated.
+- Recovery and rollback responsibilities are separated.
+- Parallel execution rules are documented.
+- Workflow Memory restrictions are defined.
+- Android platform boundaries are documented.
+- Error propagation rules are defined.
+- Cross-document consistency rules are defined.
 - Coding Agent rules are documented.
+- Architecture change management is defined.
 
-Document Status: Architecture specification drafted.
-Implementation Status: Not yet verified.
-Next Planned Document: ocs/03-MODULE-INTERFACES-AND-DATA-CONTRACTS.md
+Acceptance of this document does not mean implementation is complete.
+
+---
+
+21. DOCUMENT STATUS
+
+Document: JARVIS System Boundaries and Architectural Decisions
+Version: 2.0.0
+Architecture Status: Updated specification draft
+Implementation Status: Not yet verified
+Canonical Module Count: 18
+Primary Language: Telugu
+Secondary Language: English
+Product Target: Standalone native Android application
+
+Next Planned Activity: Validate and align Module Interfaces and Data Contracts in:
+
+"ocs/03-MODULE-INTERFACES-AND-DATA-CONTRACTS.md"
+
+All implementation work must be validated against this architecture and the actual repository state.
