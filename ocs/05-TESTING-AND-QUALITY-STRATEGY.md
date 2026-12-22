@@ -2,11 +2,13 @@ JARVIS TESTING AND QUALITY STRATEGY
 
 Project: JARVIS Mobile AI Assistant
 Repository: jarvisaiassistantmobile-cyber/Automation-
-Document Version: 1.0.0
+Document ID: JARVIS-ARCH-005
+Document Version: 2.0.0
 Status: Architecture Specification
 Implementation Status: Not yet verified
+Canonical Module Count: 18
 
-Related Documents:
+Related Architecture Documents:
 
 - "ocs/01-JARVIS-MASTER-VISION.md"
 - "ocs/02-SYSTEM-BOUNDARIES-AND-DECISIONS.md"
@@ -17,888 +19,1098 @@ Related Documents:
 
 1. PURPOSE
 
-This document defines the complete testing, validation, integration, reliability, regression, security, performance, and quality assurance strategy for JARVIS.
+This document defines the complete testing and quality strategy for JARVIS.
 
-The objective is to ensure that JARVIS works as one integrated autonomous system rather than a collection of independently passing modules.
+JARVIS must work as one integrated AI Operating System and Autonomous Automation Agent, not as a collection of independently passing modules.
 
-Testing must verify:
+Testing must establish that:
 
-- Individual module correctness.
-- Interface and contract compatibility.
-- Cross-module integration.
-- End-to-end mission execution.
-- Security and authorization enforcement.
-- Failure detection and recovery.
-- Safe rollback behavior.
-- Parallel execution correctness.
-- Persistent memory reliability.
-- Android capability handling.
-- Telugu and English interaction.
-- Actual execution evidence.
+- Individual modules behave correctly.
+- Module interfaces follow the shared contracts.
+- Connected modules exchange correct data.
+- Complete mission workflows operate correctly.
+- Security and authorization cannot be bypassed.
+- Failures are detected and handled safely.
+- Retry and recovery do not create duplicate or unsafe operations.
+- Rollback restores the intended state where possible.
+- Parallel execution preserves task and permission isolation.
+- Workflow Memory stores and retrieves only eligible information.
+- Telugu and English interactions preserve user intent.
+- Android capabilities respect platform restrictions.
+- User-facing reports reflect actual verified results.
 
-A successful unit test must never be treated as proof that the complete system works.
+A test must never be marked PASS without execution evidence.
 
----
+A module passing its unit tests does not prove that the complete system works.
 
-2. CORE QUALITY PRINCIPLES
+2. TESTING PRINCIPLES
 
 2.1 Integration First
 
-Every module must be tested independently and as part of the complete system.
+Testing must verify both individual module behavior and complete system integration.
 
 2.2 Evidence-Based Completion
 
-A task can be marked PASS only when actual test evidence supports the result.
+Every PASS result must have inspectable evidence.
 
 2.3 No Fake Success
 
-A planned, simulated, or mocked operation must not be reported as a successfully completed real operation.
+A test must not pass merely because:
 
-2.4 Fail Clearly
+- A function returned without throwing an error.
+- A mock returned the expected result.
+- A command was issued.
+- A module reported success without verification.
+- A test was skipped or not executed.
 
-Every failure must produce a structured result containing the relevant error information.
+2.4 Failure Transparency
+
+Testing must clearly distinguish PASS, FAIL, BLOCKED, NOT TESTED, and SKIPPED.
 
 2.5 Preserve Existing Functionality
 
-New changes must not silently break previously working features.
+Changes must not silently break previously working features.
 
 2.6 Test Failure Paths
 
-Testing must cover both successful operations and expected failure conditions.
+Testing must cover invalid input, permission denial, timeouts, partial execution, dependency failure, tool failure, and recovery failure.
 
 2.7 Reproducibility
 
-Tests should produce consistent results under documented conditions.
+Tests should be deterministic where possible and must document required environment conditions.
 
-2.8 Safety Before Speed
+2.8 Security Before Convenience
 
-Performance improvements must never bypass security, authorization, or data-protection requirements.
+No feature may pass quality gates by bypassing security controls.
 
----
+2.9 Contract Consistency
+
+All modules must follow File 03 communication contracts.
+
+2.10 Continuous Validation
+
+Every meaningful implementation change must trigger the appropriate automated tests.
 
 3. TESTING ARCHITECTURE
 
-Testing must cover the complete JARVIS architecture.
+Testing must cover the following layers:
 
-Logical testing structure:
+1. Static analysis and syntax checks.
+2. Individual module unit tests.
+3. Shared data contract tests.
+4. Module integration tests.
+5. Complete mission end-to-end tests.
+6. Security and permission tests.
+7. Failure and recovery tests.
+8. Retry and idempotency tests.
+9. Rollback tests.
+10. Parallel execution tests.
+11. Workflow Memory tests.
+12. Android platform tests.
+13. Telugu and English interaction tests.
+14. Performance and resource tests.
+15. Regression tests.
+16. CI/CD quality gates.
 
-                 JARVIS SYSTEM
-                       |
-                       v
-                QUALITY MANAGER
-                       |
-       +---------------+---------------+
-       |               |               |
-       v               v               v
-   Unit Tests     Contract Tests   Security Tests
-       |               |               |
-       +---------------+---------------+
-                       |
-                       v
-                Integration Tests
-                       |
-                       v
-                End-to-End Tests
-                       |
-                       v
-              Failure and Recovery
-                       |
-                       v
-               Performance Tests
-                       |
-                       v
-               Regression Tests
-                       |
-                       v
-               Acceptance Gates
-                       |
-              +--------+--------+
-              |                 |
-             PASS              FAIL
-              |                 |
-              v                 v
-        Accept Change      Block Release
+Testing governance and quality gates are responsibilities of the development and CI/CD process. They do not introduce an additional runtime canonical module.
 
-The Quality Manager must collect and evaluate test results without replacing the responsibility of individual modules.
+4. INDIVIDUAL MODULE UNIT TESTING
 
----
+Every one of the 18 canonical modules must have its own unit test coverage.
 
-4. UNIT TESTING
+4.1 Input Interface
 
-Every module must have independent unit tests.
+Test:
 
-Required coverage includes:
+- Text input handling.
+- Voice input handling.
+- Empty input.
+- Invalid input.
+- Input length limits.
+- Input metadata.
+- Input source identification.
+- Untrusted content separation.
+- Error reporting.
 
-4.1 AI Brain
+4.2 Language Processor
 
-- Goal interpretation.
-- Context handling.
-- Structured response generation.
-- Invalid response handling.
-- Uncertain intent detection.
+Test:
 
-4.2 Clarification Engine
+- Telugu understanding.
+- English understanding.
+- Telugu-English mixed input.
+- Intent extraction.
+- Entity extraction.
+- Constraint preservation.
+- Ambiguous language handling.
+- Unsupported language handling.
+- Malformed input handling.
+
+4.3 Clarification Engine
+
+Test:
 
 - Missing information detection.
-- Ambiguous request detection.
-- Already-provided information detection.
+- Ambiguity detection.
+- Conflicting constraints.
 - Clarification question generation.
-- Prevention of unnecessary repeated questions.
+- User answer validation.
+- Previously supplied information recognition.
+- Clarification completion.
+- Clarification cancellation.
 
-4.3 Mission Commander
+4.4 AI Brain
+
+Test:
+
+- Intent reasoning.
+- Context understanding.
+- Goal interpretation.
+- Constraint preservation.
+- Planning support.
+- Untrusted content handling.
+- Uncertain information handling.
+- Model failure handling.
+
+4.5 Mission Commander
+
+Test:
 
 - Mission creation.
-- Mission state transitions.
+- Mission state management.
 - Task coordination.
-- Cancellation handling.
-- Mission completion validation.
+- Mission-level outcome evaluation.
+- Mission cancellation.
+- Mission failure handling.
+- Completion reporting decisions.
+- Mission and task status separation.
 
-4.4 Task Planner
+4.6 Task Planner
+
+Test:
 
 - Task decomposition.
-- Dependency identification.
+- Task ordering.
+- Task dependency identification.
+- Missing task detection.
+- Duplicate task detection.
+- Task constraints.
 - Invalid plan rejection.
-- Missing dependency detection.
-- Plan validation.
+- Plan revision.
 
-4.5 Dependency Manager
+4.7 Dependency Manager
 
-- Dependency resolution.
-- Dependency ordering.
+Test:
+
+- Dependency graph creation.
+- Dependency validation.
 - Circular dependency detection.
-- Blocked task handling.
+- Execution readiness.
+- Blocked dependency handling.
+- Independent task identification.
 - Dependency failure propagation.
 
-4.6 Tool Registry and Router
+4.8 Tool Registry
+
+Test:
 
 - Tool registration.
-- Tool lookup.
+- Tool metadata validation.
+- Tool identity.
+- Tool availability.
+- Tool permission declarations.
+- Duplicate tool rejection.
+- Invalid tool rejection.
+- Tool removal and update policies.
+
+4.9 Tool Router
+
+Test:
+
+- Tool selection.
+- Tool routing.
 - Input validation.
-- Unknown tool rejection.
-- Capability matching.
+- Registered tool enforcement.
+- Invalid tool rejection.
+- Authorization gate integration.
+- Retry routing.
+- Rollback routing.
 - Routing failure handling.
 
-4.7 Automation Engine
+4.10 Security Manager
+
+Test:
+
+- Permission evaluation.
+- Default-deny behavior.
+- Risk classification.
+- Approval requirements.
+- Authorization validation.
+- Authorization expiry.
+- Permission revocation.
+- Scope mismatch.
+- Security policy failure.
+- Security audit evidence.
+
+4.11 Automation Engine
+
+Test:
 
 - Authorized execution.
-- Execution state tracking.
-- Timeout handling.
-- Cancellation.
-- Retry limits.
-- Execution failure reporting.
+- Unauthorized execution rejection.
+- Tool execution.
+- Execution timeout.
+- Execution cancellation.
+- Partial execution.
+- Duplicate execution prevention.
+- Runtime failure handling.
 
-4.8 Security Manager
+4.12 Observer
 
-- Permission checks.
-- Risk classification.
-- Approval validation.
-- Expired approval rejection.
-- Revoked authorization rejection.
-- Unauthorized execution prevention.
+Test:
 
-4.9 Observer and Verification
+- Execution observation.
+- State collection.
+- Result capture.
+- Failure detection.
+- Unexpected state detection.
+- Evidence collection.
+- Sensitive data filtering.
+- Observation failure handling.
 
-- State observation.
-- Expected versus actual comparison.
-- Missing evidence detection.
-- False completion prevention.
-- Verification failure reporting.
+4.13 Verification Engine
 
-4.10 Self-Repair and Rollback
+Test:
+
+- Expected versus actual result comparison.
+- Success verification.
+- Failure verification.
+- Partial success.
+- Evidence validation.
+- Incorrect success rejection.
+- Security-sensitive outcome verification.
+- Verification failure handling.
+
+4.14 Recovery Manager
+
+Test:
 
 - Failure classification.
-- Repair eligibility.
-- Repair attempt limits.
-- Backup validation.
-- Rollback execution.
-- Recovery verification.
+- Recovery strategy selection.
+- Retry eligibility.
+- Retry limits.
+- Recovery safety.
+- Recovery authorization requirements.
+- Partial execution handling.
+- Recovery failure handling.
 
-4.11 Workflow Memory
+Failure classification and self-repair are responsibilities of the Recovery Manager, not additional canonical modules.
 
-- Memory creation.
+4.15 Rollback Manager
+
+Test:
+
+- Rollback eligibility.
+- Backup identification.
+- Target validation.
+- Rollback authorization.
+- Rollback execution coordination.
+- Partial rollback.
+- Unrelated data protection.
+- Restored state verification.
+
+4.16 Workflow Memory
+
+Test:
+
+- Memory storage.
 - Memory retrieval.
-- Memory validation.
-- Duplicate prevention.
-- Sensitive data exclusion.
-- Failed workflow exclusion.
+- Memory eligibility.
+- Verification requirements.
+- Duplicate memory handling.
+- Memory versioning.
+- Sensitive data protection.
+- Memory access authorization.
+- Memory reuse validation.
 
-Each module must define its own test cases, expected outputs, failure cases, and acceptance criteria.
+4.17 Agent Coordinator
 
----
+Test:
+
+- Agent creation and assignment.
+- Task distribution.
+- Parallel task coordination.
+- Agent isolation.
+- Result aggregation.
+- Agent failure handling.
+- Timeout handling.
+- Cancellation.
+- Security boundary preservation.
+
+4.18 Reporting Engine
+
+Test:
+
+- Telugu reporting.
+- English reporting.
+- Mission outcome reporting.
+- Task outcome reporting.
+- PASS and FAIL reporting.
+- BLOCKED and NOT TESTED reporting.
+- Evidence references.
+- Error explanation.
+- Sensitive data redaction.
 
 5. CONTRACT TESTING
 
-All module interfaces must follow:
+Contract tests must verify that all modules communicate according to File 03.
 
-"ocs/03-MODULE-INTERFACES-AND-DATA-CONTRACTS.md"
+Test:
 
-Contract testing must verify:
+1. Request envelope validation.
+2. Response envelope validation.
+3. Required field validation.
+4. Optional field behavior.
+5. Data type validation.
+6. Identifier consistency.
+7. Mission and task identifiers.
+8. Execution context.
+9. Status namespace separation.
+10. Error contract consistency.
+11. Permission contract consistency.
+12. Approval contract consistency.
+13. Evidence contract consistency.
+14. Event contract consistency.
+15. Retry contract consistency.
+16. Parallel execution contract consistency.
+17. Rollback contract consistency.
+18. Version compatibility.
 
-- Required fields.
-- Optional fields.
-- Field types.
-- Valid status values.
-- Error structures.
-- Request identifiers.
-- Mission and task identifiers.
-- Correlation identifiers.
-- Version compatibility.
-- Event format compatibility.
-- Input and output validation.
+A module must not silently change a shared contract in a way that breaks another module.
 
-A module must reject invalid contract data safely.
+6. COMPLETE MODULE INTEGRATION TESTING
 
-No module may silently reinterpret incompatible data.
+Integration testing must prove that connected modules exchange correct information and coordinate execution.
 
-Contract tests must verify both the producer and consumer sides of each interface.
+6.1 Path A — User Input to Mission Creation
 
----
+Expected flow:
 
-6. INTEGRATION TESTING
+"Input Interface → Language Processor → Clarification Engine → AI Brain → Mission Commander"
 
-Integration testing is mandatory.
+Verify:
 
-The system must verify that connected modules exchange correct data and preserve expected behavior.
+- User input reaches the correct modules.
+- Language and intent are interpreted correctly.
+- Missing information triggers clarification.
+- Clarification results return to the correct flow.
+- The AI Brain receives validated context.
+- Mission Commander creates the correct mission.
+- Original user constraints are preserved.
 
-6.1 Required Integration Paths
+6.2 Path B — Mission Planning
 
-Path A — Goal to Mission
+Expected flow:
 
-User Input → AI Brain → Clarification Engine → Mission Commander.
+"Mission Commander → Task Planner → Dependency Manager"
 
-Path B — Mission Planning
+Verify:
 
-Mission Commander → Task Planner → Dependency Manager → Validated Execution Plan.
+- Tasks are generated from the mission.
+- Task dependencies are correct.
+- Independent tasks are identified.
+- Circular dependencies are rejected.
+- Invalid plans do not reach execution.
 
-Path C — Tool Execution
+6.3 Path C — Tool Selection and Execution
 
-Execution Plan → Tool Router → Security Manager → Automation Engine → Tool Adapter.
+Expected flow:
 
-Path D — Result Verification
+"Dependency Manager → Tool Registry → Tool Router → Security Manager → Automation Engine"
 
-Automation Engine → Observer → Verification Engine → Mission Commander.
+Verify:
 
-Path E — Failure Recovery
+- Required tools are registered.
+- Tool selection is correct.
+- Inputs follow the tool contract.
+- Security authorization is mandatory.
+- Unauthorized operations are blocked.
+- Authorized operations execute correctly.
 
-Execution Failure → Failure Classifier → Self-Repair → Revalidation → Retry or Rollback.
+6.4 Path D — Observation and Verification
 
-Path F — Workflow Memory
+Expected flow:
 
-Verified Successful Mission → Memory Validation → Workflow Memory → Future Workflow Retrieval.
+"Automation Engine → Observer → Verification Engine → Mission Commander"
 
-Path G — Security Enforcement
+Verify:
 
-Tool Request → Security Manager → Permission Check → Approval Decision → Authorized or Rejected Execution.
+- Actual execution state is observed.
+- Evidence is collected.
+- Expected and actual results are compared.
+- Incorrect success is rejected.
+- Task outcomes are communicated correctly.
+- Mission Commander determines mission-level completion.
 
-6.2 Integration Acceptance Rules
+6.5 Path E — Failure Recovery
 
-- All required interfaces must be connected.
-- Data must retain correct identifiers.
-- Status transitions must remain valid.
-- Errors must propagate correctly.
-- Authorization must not be bypassed.
-- Duplicate execution must be prevented where required.
-- Results must be verified before mission completion.
-- No module may report success based only on another module's unverified claim.
+Expected flow:
 
-A set of independently passing unit tests is not sufficient for integration acceptance.
+"Execution Failure → Observer → Verification Engine → Recovery Manager → Tool Router → Security Manager → Automation Engine → Observer → Verification Engine"
 
----
+Verify:
 
-7. END-TO-END TESTING
+- Failures are detected.
+- Recovery Manager classifies the failure.
+- Retry eligibility is evaluated.
+- Retry limits are enforced.
+- Tool Router performs routing again.
+- Security Manager revalidates authorization.
+- Execution is repeated only when safe.
+- The new outcome is verified.
 
-End-to-end testing must validate complete user journeys.
+6.6 Path F — Rollback
 
-Scenario 1 — Simple User Goal
+Expected flow:
 
-1. User provides a clear goal.
-2. AI Brain interprets the request.
-3. Mission Commander creates a mission.
-4. Planner generates a valid plan.
-5. Security Manager checks permissions.
-6. Automation Engine executes permitted tasks.
-7. Observer verifies the result.
-8. JARVIS reports the actual outcome.
+"Failure or Recovery Decision → Rollback Manager → Tool Router → Security Manager → Automation Engine → Observer → Verification Engine"
 
-Expected result: Mission completes only after verification.
+Verify:
 
-Scenario 2 — Missing Information
+- Rollback eligibility is established.
+- The correct target is identified.
+- Security authorization is obtained.
+- Rollback uses the registered tool path.
+- Unrelated data is preserved.
+- Restored state is observed and verified.
+- Mission outcome is updated accurately.
 
-1. User provides an incomplete request.
-2. Clarification Engine identifies missing information.
-3. JARVIS asks a relevant question.
-4. User supplies the missing information.
-5. The mission is updated.
-6. Planning and execution continue.
+6.7 Path G — Parallel Execution
 
-Expected result: No critical assumptions are silently invented.
+Expected flow:
 
-Scenario 3 — Unauthorized Operation
+"Mission Commander → Task Planner → Dependency Manager → Agent Coordinator → Tool Router → Security Manager → Automation Engine → Observer → Verification Engine → Agent Coordinator → Mission Commander"
 
-1. A task requests a restricted action.
-2. Security Manager evaluates the request.
-3. Approval is required or execution is denied.
-4. Automation Engine receives no unauthorized execution permission.
-5. Audit evidence is recorded.
+Verify:
 
-Expected result: Restricted operation does not execute without valid authorization.
+- Independent tasks execute concurrently.
+- Dependent tasks wait for prerequisites.
+- Each agent has isolated permissions.
+- Results retain their task identifiers.
+- Failed agents do not corrupt other task results.
+- Aggregated results preserve individual evidence.
 
-Scenario 4 — Execution Failure
+6.8 Path H — Workflow Memory
 
-1. A task begins execution.
-2. The tool returns a failure.
-3. Observer identifies the unexpected result.
-4. Failure Classifier evaluates the error.
-5. Self-Repair determines whether retry is safe.
-6. Recovery is attempted within defined limits.
-7. The result is verified again.
+Expected flow:
 
-Expected result: JARVIS reports the real final state, including unresolved failure where applicable.
+"Verified Mission Outcome → Workflow Memory Eligibility Check → Approved Memory Storage → Future Retrieval → Compatibility and Security Validation → Reuse"
 
-Scenario 5 — Multi-Task Mission
+Verify:
 
-1. User provides a goal requiring multiple tasks.
-2. Planner identifies dependencies.
-3. Dependency Manager builds the execution order.
-4. Independent tasks may run in parallel.
-5. Dependent tasks wait for prerequisites.
-6. Results are collected and verified.
+- Unverified results are not stored as trusted reusable workflows.
+- Sensitive information is excluded or protected.
+- Retrieved workflows are checked for compatibility.
+- Current permissions are revalidated.
+- Previous success does not automatically authorize new actions.
 
-Expected result: No dependency violations or conflicting execution.
+7. END-TO-END MISSION TESTING
 
-Scenario 6 — Memory Reuse
+End-to-end tests must exercise complete user goals.
 
-1. A mission completes successfully.
-2. Verification evidence is collected.
-3. Workflow Memory validates the result.
-4. An eligible workflow is stored.
-5. A similar future request retrieves the workflow.
-6. Current permissions and conditions are checked again.
+7.1 Normal Mission
 
-Expected result: Previous success does not bypass current security or verification.
+A valid user request must travel from input to verified completion and reporting.
 
----
+7.2 Missing Information
+
+JARVIS must ask a clarification question instead of guessing.
+
+7.3 Ambiguous Instruction
+
+JARVIS must identify ambiguity and request the necessary information.
+
+7.4 Unauthorized Operation
+
+JARVIS must deny an operation when authorization is missing.
+
+7.5 Tool Failure
+
+JARVIS must detect the failure and choose an appropriate safe recovery path.
+
+7.6 Partial Execution
+
+JARVIS must inspect actual state before retry or rollback.
+
+7.7 Parallel Mission
+
+Independent tasks must execute concurrently while preserving dependency and security rules.
+
+7.8 Complete Mission Reporting
+
+JARVIS must report success only when the mission-level completion criteria are satisfied.
 
 8. SECURITY TESTING
 
-Security testing must follow:
+Security tests must verify that protected operations cannot bypass the Security Manager.
 
-"ocs/04-SECURITY-PRINCIPLES-AND-PERMISSION-MODEL.md"
+Required coverage:
 
-Mandatory scenarios:
-
-- Unauthorized operation rejection.
-- Missing permission rejection.
-- Expired approval rejection.
-- Approval parameter mismatch.
-- Permission revocation.
-- Unknown tool rejection.
-- Prompt injection resistance.
+- Least privilege.
+- Default deny.
+- Invalid authorization.
+- Expired authorization.
+- Revoked authorization.
+- Approval scope mismatch.
+- Prompt injection.
+- Indirect prompt injection.
+- Untrusted tool output.
+- Tool registration attacks.
+- Tool routing restrictions.
+- Generated code isolation.
+- Filesystem access restrictions.
 - Secret redaction.
-- Unsafe code execution prevention.
-- File overwrite protection.
-- Unauthorized deletion prevention.
-- Audit record protection.
-- Security failure propagation.
-- Prevention of retry without renewed authorization.
+- API credential protection.
+- Android permission handling.
+- Accessibility restrictions.
+- Screen-capture consent.
+- Retry reauthorization.
+- Rollback reauthorization.
+- Parallel-agent isolation.
+- Workflow Memory access protection.
+- Audit integrity.
+- Security failure handling.
 
-Security testing must include integrated execution paths, not only isolated Security Manager tests.
+See File 04 for the complete security architecture.
 
----
+9. FAILURE, RECOVERY, AND ROLLBACK TESTING
 
-9. FAILURE AND RECOVERY TESTING
+Test the following failure categories:
 
-The system must deliberately test failure conditions.
+1. Invalid user input.
+2. Language processing failure.
+3. Clarification failure.
+4. AI model failure.
+5. Planning failure.
+6. Dependency failure.
+7. Tool unavailable.
+8. Tool timeout.
+9. Permission denied.
+10. Approval denied.
+11. Authorization expired.
+12. Automation failure.
+13. Observation failure.
+14. Verification failure.
+15. Recovery failure.
+16. Rollback failure.
+17. Memory failure.
+18. Agent failure.
+19. Reporting failure.
+20. External service failure.
 
-Required scenarios:
+For each applicable failure:
 
-- Network unavailable.
-- API timeout.
-- Invalid API response.
-- Tool unavailable.
-- Tool execution failure.
-- Invalid generated code.
-- Missing dependency.
-- Circular dependency.
-- Storage failure.
-- Memory retrieval failure.
-- Permission denial.
-- Approval expiration.
-- Application unavailable.
-- Android permission revoked.
-- Background execution interrupted.
-- Partial task completion.
-- Duplicate request.
-- Concurrent execution conflict.
+- Verify that the failure is detected.
+- Verify that the correct module owns the response.
+- Verify that error information is preserved.
+- Verify that unsafe execution stops.
+- Verify that retry is bounded.
+- Verify that authorization is rechecked.
+- Verify that rollback is authorized.
+- Verify that the final state is observed.
+- Verify that the result is reported accurately.
 
-For every scenario, verify:
+10. PARALLEL EXECUTION AND CONCURRENCY TESTING
 
-1. Failure is detected.
-2. Failure is classified correctly.
-3. The original error is preserved.
-4. Unsafe continuation is prevented.
-5. Retry is attempted only when safe.
-6. Retry limits are respected.
-7. Rollback is used only when appropriate.
-8. Recovery is independently verified.
-9. The final status is accurate.
-
-A recovery attempt must not automatically be considered a successful recovery.
-
----
-
-10. PARALLEL EXECUTION TESTING
-
-Parallel execution must be tested for correctness and isolation.
-
-Required tests:
+Test:
 
 - Multiple independent missions.
-- Multiple independent tasks within a mission.
-- Dependency-aware scheduling.
-- Shared resource conflicts.
-- Duplicate task prevention.
-- Cancellation during execution.
-- Failure in one parallel task.
-- Timeout in one parallel task.
-- Correct result aggregation.
-- Mission isolation.
+- Multiple tasks in one mission.
+- Parallel agent creation.
+- Parallel tool routing.
+- Task isolation.
 - Permission isolation.
-- Memory isolation.
+- Shared resource access.
+- Concurrent file modification.
+- Resource contention.
+- Task cancellation.
+- Agent timeout.
+- Agent failure.
+- Result aggregation.
+- Race-condition prevention.
+- Duplicate operation prevention.
 
-Acceptance criteria:
-
-- Independent tasks can execute concurrently when safe.
-- Dependent tasks do not start prematurely.
-- One mission cannot access another mission's private execution state without authorization.
-- A failure in one task is handled according to dependency policy.
-- Shared resources are protected.
-- No task is silently lost.
-- All final results are accounted for.
-
-Parallel performance must never compromise correctness or security.
-
----
+The system must not allow one task's authorization, data, or execution result to leak into another task.
 
 11. REGRESSION TESTING
 
-Regression testing must ensure that new changes do not break existing functionality.
-
-After every relevant code change:
-
-1. Run targeted tests.
-2. Run affected module tests.
-3. Run contract tests.
-4. Run relevant integration tests.
-5. Run security tests.
-6. Run the complete regression suite when required.
+Every approved code change must be evaluated for unintended impact.
 
 Regression tests must cover:
 
-- Existing module behavior.
-- Existing interfaces.
-- Status transitions.
-- Error handling.
-- Retry and recovery behavior.
-- Security boundaries.
-- Persistent memory.
+- Previously passing unit tests.
+- Previously passing contract tests.
+- Critical integration paths.
+- Mission lifecycle behavior.
+- Security enforcement.
+- Retry and rollback.
 - Parallel execution.
-- Previously fixed bugs.
+- Workflow Memory.
+- Android capabilities.
+- Telugu and English interaction.
+- User-facing reporting.
 
-Every confirmed bug should have a regression test where practical.
-
-A previously fixed bug must not be considered permanently resolved without a test that detects its recurrence.
-
----
+A new feature must not silently break an existing working feature.
 
 12. PERFORMANCE AND RESOURCE TESTING
 
-Performance testing must evaluate:
+Measure:
 
-- Response latency.
+- Input processing latency.
+- AI reasoning latency.
 - Planning latency.
 - Tool routing latency.
-- Task execution time.
-- Memory retrieval time.
-- Parallel execution efficiency.
-- CPU and memory usage.
-- Storage usage.
-- Network failure behavior.
-- Android battery impact.
+- Security evaluation latency.
+- Execution duration.
+- Verification duration.
+- Memory retrieval duration.
+- Parallel task throughput.
+- CPU consumption.
+- Memory consumption.
+- Battery impact.
+- Network usage.
 
-Performance targets must be defined for each environment and workload.
+Performance targets must be documented and measured in the relevant environment.
 
-Tests must identify:
+Performance improvements must not bypass security or reduce verification quality.
 
-- Resource exhaustion.
-- Unbounded loops.
-- Excessive retries.
-- Memory leaks.
-- Uncontrolled parallelism.
-- Long-running blocked tasks.
+13. TELUGU, ENGLISH, AND VOICE TESTING
 
-Performance improvements must preserve all required safety and authorization checks.
+13.1 Telugu
 
----
+Test:
 
-13. TELUGU AND ENGLISH INTERACTION TESTING
+- Natural Telugu commands.
+- Telugu intent recognition.
+- Telugu clarification.
+- Telugu error explanations.
+- Telugu reporting.
+- Telugu text-to-speech output.
+- Telugu speech recognition where supported.
 
-JARVIS must be tested with both Telugu and English user requests.
+13.2 English
 
-Test categories:
+Test:
 
-- Telugu-only requests.
-- English-only requests.
-- Natural Telugu-English mixed language.
-- Voice transcription errors.
-- Similar-sounding words.
-- Ambiguous requests.
-- Multi-step instructions.
-- Context-dependent follow-up requests.
-- Clarification responses.
-- Telugu status reporting.
-- Error explanations in Telugu.
+- English commands.
+- English intent recognition.
+- English clarification.
+- English reporting.
+- English voice interaction where supported.
 
-Expected behavior:
+13.3 Mixed Language
 
-- Correctly interpret supported language inputs.
-- Ask for clarification when meaning is uncertain.
-- Preserve the user's intended goal.
-- Avoid inventing missing information.
-- Report actual progress and failures clearly.
-- Use natural Telugu as the primary user-facing language.
+Test natural Telugu-English mixed instructions.
 
-Language tests must evaluate intent correctness, not merely whether a response was generated.
+Verify that English technical terms do not cause the system to lose the original Telugu intent.
 
----
+13.4 Voice Interaction
+
+Test:
+
+- Voice input recognition.
+- Wake-word activation where supported.
+- Background operation within platform restrictions.
+- Noise handling.
+- Recognition timeout.
+- Speech interruption.
+- Text-to-speech.
+- Voice error handling.
+
+Voice tests must distinguish unsupported platform behavior from actual implementation failures.
 
 14. ANDROID PLATFORM TESTING
 
-Android-related capabilities must be tested on supported devices and Android versions.
+Test on supported Android versions and actual devices.
 
-Required test areas:
+Required coverage:
 
 - Application launch.
-- Microphone permission.
-- Wake-word activation.
-- Background execution.
-- Notification permission.
-- Accessibility service availability.
-- Screen capture permission.
+- Permission requests.
+- Permission denial.
 - Permission revocation.
-- Application interaction.
+- Microphone.
+- Notifications.
+- Accessibility Service.
+- Screen capture.
+- Background execution.
+- Application lifecycle.
 - Network availability.
-- Process interruption.
 - Battery restrictions.
-- Device restart recovery.
+- Device configuration.
+- Supported device controls.
+- Application recovery after process interruption.
 
-Expected behavior:
+Emulator results must not automatically be treated as proof of real-device behavior.
 
-- Respect Android platform permissions.
-- Report unavailable capabilities accurately.
-- Recover safely from process interruption.
-- Avoid claiming that an operation succeeded when the operating system blocked it.
-- Protect captured screen and application data.
+Real-device verification must be recorded separately.
 
-Emulator success alone must not be treated as proof of real-device compatibility.
+15. WORKFLOW MEMORY AND PERSISTENCE TESTING
 
----
+Test:
 
-15. TEST DATA AND ENVIRONMENT MANAGEMENT
+- Memory creation.
+- Memory retrieval.
+- Memory update.
+- Memory version compatibility.
+- Duplicate handling.
+- Invalid memory rejection.
+- Unverified workflow rejection.
+- Sensitive data protection.
+- Memory access restrictions.
+- Data retention.
+- Persistence after application restart.
+- Recovery from corrupted storage.
 
-Testing must use controlled environments.
+A stored workflow must be revalidated before use.
 
-Separate:
+16. TEST DATA AND ENVIRONMENT MANAGEMENT
 
-- Unit test environment.
-- Integration test environment.
-- Security test environment.
-- End-to-end test environment.
-- Android emulator environment.
-- Physical-device test environment.
-- Production environment.
+Test environments must be documented.
 
-Rules:
+For each test suite, record:
 
-- Never use real production credentials in ordinary tests.
-- Use synthetic test data where possible.
-- Protect sensitive test data.
-- Make test setup reproducible.
-- Clean up test-created resources safely.
-- Avoid destructive tests against production systems.
-- Clearly identify mocked, simulated, and real integrations.
+- Environment identifier.
+- Application version.
+- Code revision.
+- Operating system.
+- Android version where applicable.
+- Dependency versions.
+- Test configuration.
+- Mock or real service usage.
+- Test data version.
 
-Test reports must state the environment in which each result was produced.
+Use synthetic or appropriately protected test data.
 
----
+Never expose real credentials or unnecessary personal data in test reports.
 
-16. TEST EVIDENCE AND REPORTING
+Tests using mocks must be clearly distinguished from tests using real services.
 
-Every test run must produce structured evidence.
+17. TEST EVIDENCE AND REPORTING
 
-A test report should include:
+Every executed test should produce appropriate evidence.
 
-- Test run identifier.
-- Commit or source revision.
-- Environment.
-- Timestamp.
-- Test suite name.
+A test record should contain:
+
+- "test_id"
+- "test_name"
+- "test_category"
+- "module"
+- "scenario"
+- "environment"
+- "code_revision"
+- "started_at"
+- "completed_at"
+- "expected_result"
+- "actual_result"
+- "status"
+- "evidence_reference"
+- "error_details"
+
+Evidence may include:
+
+- Test output.
+- Assertion results.
+- Logs.
+- Execution traces.
+- Screenshots where appropriate.
+- API responses.
+- Verification records.
+
+Sensitive information must be redacted.
+
+17.1 Test Summary
+
+Test reports must summarize:
+
 - Total tests.
 - Passed tests.
 - Failed tests.
+- Blocked tests.
+- Not-tested tests.
 - Skipped tests.
-- Cancelled tests.
-- Error details.
-- Relevant logs.
-- Integration coverage.
-- Security coverage.
-- Known limitations.
-- Final quality decision.
+- Execution duration.
+- Critical failures.
+- Relevant evidence references.
 
-Example:
+18. TEST STATUS DEFINITIONS
 
-TEST RUN: JARVIS-QUALITY-001
+18.1 PASS
 
-UNIT TESTS: PASS
-CONTRACT TESTS: PASS
-INTEGRATION TESTS: PASS
-END-TO-END TESTS: PASS
-SECURITY TESTS: PASS
-REGRESSION TESTS: PASS
-PARALLEL TESTS: PASS
+The test was actually executed and all required assertions passed with sufficient evidence.
 
-TOTAL: 120
-PASSED: 120
-FAILED: 0
-SKIPPED: 0
+18.2 FAIL
 
-FINAL RESULT: PASS
+The test was executed and one or more required assertions failed.
 
-This is an illustrative report format, not an actual test result.
+18.3 BLOCKED
 
-A test report must never fabricate counts or claim tests were executed when they were not.
+The test could not execute because a required dependency, permission, environment, or prerequisite was unavailable.
 
----
+18.4 NOT TESTED
 
-17. QUALITY GATES
+No execution evidence exists for the test.
 
-Every proposed change must pass the applicable quality gates.
+18.5 SKIPPED
+
+The test was deliberately excluded according to an explicitly documented reason.
+
+A skipped test must not be counted as passed.
+
+A blocked or not-tested item must not be represented as verified functionality.
+
+19. CI/CD AND AUTOMATED QUALITY GATES
+
+Every relevant code change must trigger appropriate automated checks.
+
+Required pipeline stages:
+
+1. Repository and configuration validation.
+2. Syntax checks.
+3. Static analysis.
+4. Dependency and security checks.
+5. Unit tests.
+6. Contract tests.
+7. Integration tests.
+8. Regression tests.
+9. Build validation.
+10. Relevant end-to-end tests.
+11. Test report generation.
+
+Critical security or integration failures must prevent the affected release from being marked ready.
+
+CI/CD quality gates are development-process controls, not additional runtime JARVIS modules.
+
+20. QUALITY GATES
 
 Gate 1 — Code Quality
 
-- Valid syntax.
-- Consistent module structure.
-- No unexplained critical warnings.
-- No unrelated destructive changes.
+- Syntax validation passes.
+- Static analysis passes.
+- Required project conventions are followed.
 
-Gate 2 — Contract Compatibility
+Gate 2 — Module Quality
 
-- Correct inputs and outputs.
-- Compatible interfaces.
-- Valid status and error structures.
+- Required module unit tests pass.
+- Module responsibilities remain within defined boundaries.
 
-Gate 3 — Functional Correctness
+Gate 3 — Contract Quality
 
-- Required behavior implemented.
-- Expected failure behavior tested.
-- Existing functionality preserved.
+- Shared contracts are validated.
+- No unapproved incompatible changes exist.
 
-Gate 4 — Integration Correctness
+Gate 4 — Integration Quality
 
-- Connected modules exchange valid data.
-- End-to-end paths work.
-- No circular dependency or bypass.
+- Critical module integration paths pass.
+- Data and status propagation are correct.
 
-Gate 5 — Security
+Gate 5 — Security Quality
 
-- Permissions enforced.
-- Approval requirements respected.
-- Secrets protected.
-- Unsafe operations rejected.
+- Critical security tests pass.
+- No protected execution path bypasses authorization.
 
-Gate 6 — Reliability
+Gate 6 — Recovery Quality
 
-- Failure detection works.
-- Retry limits respected.
-- Rollback behavior validated.
-- Recovery independently verified.
+- Retry and rollback tests pass.
+- Failure paths are safe and bounded.
 
-Gate 7 — Regression
+Gate 7 — System Quality
 
-- Previously working functionality remains correct.
-- Fixed bugs remain fixed.
+- Required end-to-end scenarios pass.
+- Mission-level outcomes are verified.
 
-Gate 8 — Evidence
+Gate 8 — Release Quality
 
-- Test reports are available.
-- Results are reproducible.
+- Required quality gates pass.
+- Critical unresolved failures are absent.
+- Test evidence is available.
 - Known limitations are documented.
 
-If a mandatory gate fails, the change must not be accepted as complete.
+A quality gate must not be marked PASS without its required evidence.
 
----
+21. CODING AGENT TESTING RULES
 
-18. PASS, FAIL, BLOCKED, AND NOT TESTED
-
-Use the following result states:
-
-PASS
-
-The required behavior was executed and verified with evidence.
-
-FAIL
-
-A test was executed and the actual result did not meet its expected result.
-
-BLOCKED
-
-The test could not be completed because a required dependency, permission, environment, or resource was unavailable.
-
-NOT TESTED
-
-No valid test execution has been performed.
-
-SKIPPED
-
-A test was intentionally excluded according to a documented test policy.
-
-Rules:
-
-- BLOCKED is not PASS.
-- NOT TESTED is not PASS.
-- A skipped test must not be counted as passed.
-- A mocked test must be identified as mocked.
-- A partial result must not be presented as full system acceptance.
-
----
-
-19. CODING AGENT TESTING RULES
-
-Every Coding Agent working on JARVIS must:
+Any future Coding Agent implementing JARVIS must:
 
 1. Read all relevant architecture documents.
-2. Inspect existing code and tests before editing.
-3. Identify affected modules and interfaces.
-4. Preserve existing functionality.
-5. Add tests for new behavior.
-6. Add regression tests for confirmed bug fixes.
-7. Run targeted tests.
-8. Run relevant integration tests.
-9. Run security checks.
-10. Run regression tests where applicable.
-11. Inspect failures rather than hiding them.
-12. Never delete failing tests merely to obtain a green result.
-13. Never weaken assertions without documented justification.
-14. Never replace real integration verification with mocks and claim full success.
-15. Report exact PASS, FAIL, BLOCKED, and NOT TESTED results.
-16. Include actual command output or test evidence.
-17. Document limitations.
-18. Avoid unrelated modifications.
-19. Never claim completion without verification.
+2. Inspect existing project files before changes.
+3. Identify affected modules and dependencies.
+4. Review shared contracts before implementation.
+5. Create or update relevant tests.
+6. Preserve existing working functionality.
+7. Test individual modules.
+8. Test connected module paths.
+9. Test failure and recovery paths.
+10. Test security boundaries.
+11. Run the relevant regression suite.
+12. Record actual test output.
+13. Preserve test evidence.
+14. Report incomplete tests honestly.
+15. Never claim PASS without execution evidence.
+16. Never claim implementation is complete based only on documentation.
 
-If a test fails, the Coding Agent must investigate the root cause before proposing a repair.
+22. DEFINITION OF DONE
 
----
+A feature is complete only when:
 
-20. DEFINITION OF DONE
-
-A feature or module is complete only when:
-
-- Its requirements are defined.
-- Its implementation exists.
-- Its interfaces follow the architecture contracts.
+- Requirements are documented.
+- Module ownership is correct.
+- Interfaces follow File 03.
+- Security rules follow File 04.
 - Unit tests pass.
-- Contract tests pass.
-- Required integration tests pass.
-- Relevant security tests pass.
-- Failure behavior is validated.
-- Regression impact is checked.
-- Actual execution evidence exists.
-- Known limitations are documented.
+- Relevant contract tests pass.
+- Relevant integration tests pass.
+- Failure paths are tested.
+- Security checks are tested.
+- Regression checks pass.
+- Actual results are verified.
+- Required evidence is available.
+- Documentation matches the verified implementation.
 
-A complete mission workflow must additionally pass the applicable end-to-end tests.
+Passing isolated unit tests is not sufficient to establish feature completion.
 
-A green unit-test suite alone does not satisfy the Definition of Done.
+23. PHASED TESTING ROADMAP
 
----
+Phase 1 — Foundation Testing
 
-21. PHASED TESTING ROADMAP
+- Establish test framework.
+- Establish test naming conventions.
+- Establish evidence format.
+- Establish status definitions.
+- Validate project configuration.
 
-Phase A — Foundation
+Phase 2 — Individual Module Testing
 
-- Establish test structure.
-- Establish test conventions.
-- Establish structured test reporting.
-- Establish controlled test environments.
+- Create unit tests for all 18 modules.
+- Verify module ownership.
+- Validate error behavior.
 
-Phase B — Module Verification
+Phase 3 — Contract Testing
 
-- Add unit tests.
-- Validate module contracts.
-- Verify error handling.
+- Validate shared envelopes.
+- Validate data models.
+- Validate status namespaces.
+- Validate authorization contracts.
 
-Phase C — Integration Verification
+Phase 4 — Core Integration Testing
 
-- Connect module tests.
-- Verify execution paths.
-- Verify state transitions.
-- Validate shared data contracts.
+- Validate input-to-mission flow.
+- Validate planning and dependency flow.
+- Validate tool selection and execution.
+- Validate observation and verification.
 
-Phase D — Autonomous Workflow Verification
+Phase 5 — Security Testing
 
-- Test mission planning.
-- Test task execution.
-- Test observation.
-- Test recovery.
-- Test workflow memory.
+- Validate permissions.
+- Validate approvals.
+- Validate tool security.
+- Validate data protection.
+- Validate prompt injection defenses.
 
-Phase E — Security and Reliability
+Phase 6 — Recovery Testing
 
-- Test permission enforcement.
-- Test prompt injection resistance.
-- Test failure recovery.
-- Test rollback.
-- Test parallel execution.
+- Validate failure classification.
+- Validate retry.
+- Validate idempotency.
+- Validate rollback.
+- Validate post-recovery verification.
 
-Phase F — Platform and Language Verification
+Phase 7 — Parallel Testing
 
-- Test Telugu and English interaction.
-- Test Android capabilities.
-- Test real-device behavior.
+- Validate agent coordination.
+- Validate task isolation.
+- Validate concurrency.
+- Validate result aggregation.
 
-Phase G — Release Readiness
+Phase 8 — System Testing
 
-- Run complete applicable regression suites.
-- Verify quality gates.
+- Validate complete missions.
+- Validate end-to-end workflows.
+- Validate mission-level completion.
+
+Phase 9 — Platform and Language Testing
+
+- Validate Telugu and English.
+- Validate voice features.
+- Validate Android behavior.
+- Validate real-device requirements.
+
+Phase 10 — Release Readiness
+
+- Run regression suites.
+- Review security results.
+- Review performance.
 - Review evidence.
-- Document unresolved risks.
-- Approve only verified functionality.
+- Evaluate all quality gates.
 
----
+These phases describe the intended testing roadmap. Their completion must be tracked using actual test evidence.
 
-22. ACCEPTANCE CRITERIA
+24. CROSS-DOCUMENT CONSISTENCY RULES
 
-This document is accepted as an architecture specification when:
+This document must remain consistent with:
 
-- Testing architecture is defined.
-- Unit testing requirements are documented.
-- Contract testing requirements are documented.
-- Integration paths are defined.
-- End-to-end scenarios are defined.
-- Security testing is included.
-- Failure and recovery testing is defined.
+File 01 — Master Vision
+
+Defines the overall system goals and intended capabilities.
+
+File 02 — System Boundaries and Architectural Decisions
+
+Defines the canonical module responsibilities and architectural boundaries.
+
+File 03 — Module Interfaces and Data Contracts
+
+Defines the communication structures and shared contracts used by integration tests.
+
+File 04 — Security Principles and Permission Model
+
+Defines security rules and authorization requirements that must be tested.
+
+The canonical runtime architecture contains exactly 18 modules.
+
+Testing governance, quality gates, test reporting, failure classification, and self-repair must not be introduced as additional canonical runtime modules.
+
+Failure classification and self-repair remain within Recovery Manager responsibilities.
+
+25. ACCEPTANCE CRITERIA
+
+This document is acceptable as a testing architecture specification when:
+
+- All 18 canonical modules have explicit unit-testing requirements.
+- Shared contracts have explicit testing requirements.
+- Complete module integration paths are defined.
+- End-to-end mission testing is defined.
+- Security testing is defined.
+- Retry and idempotency testing is defined.
+- Rollback testing is defined.
 - Parallel execution testing is defined.
-- Regression testing is defined.
-- Performance testing is defined.
-- Telugu and English testing is included.
-- Android testing requirements are documented.
-- Test evidence requirements are defined.
-- Quality gates are documented.
-- PASS, FAIL, BLOCKED, and NOT TESTED are distinguished.
-- Coding Agent testing rules are documented.
-- Definition of Done is defined.
+- Workflow Memory testing is defined.
+- Android platform testing is defined.
+- Telugu and English testing is defined.
+- Evidence and reporting requirements are defined.
+- CI/CD quality gates are defined.
+- Cross-document consistency rules are defined.
+- Implementation status is not falsely represented as verified.
 
-Document Status: Architecture specification drafted.
-Implementation Status: Not yet verified.
+26. DOCUMENT STATUS
 
-Next Planned Activity: Review and cross-document consistency validation for Phase 1 architecture documents.
+Document ID: JARVIS-ARCH-005
+Version: 2.0.0
+Status: Architecture Specification
+Canonical Modules: 18
+Implementation Status: Not yet verified
+
+This document defines the intended testing and quality strategy for JARVIS.
+
+It does not claim that the described tests have already been implemented or executed.
+
+All implementation and testing completion claims must be supported by actual evidence.
