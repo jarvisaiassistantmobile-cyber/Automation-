@@ -151,7 +151,7 @@ USER INPUT
     ↓
 16. WORKFLOW MEMORY — WHEN ELIGIBLE
     ↓
-17. REPORTING ENGINE
+18. REPORTING ENGINE
 
 Parallel Execution Branch — Module 17: Agent Coordinator
 
