@@ -180,11 +180,14 @@ The modules work together through explicit interfaces and shared data contracts.
 
 
 
+
 3.1 Canonical Module Execution Flow
 
 JARVIS follows one coordinated architecture containing 18 canonical modules.
 
-The modules work together through explicit interfaces and shared data contracts. Normal tasks and parallel tasks must follow the same registered-tool, security, execution, observation, and verification requirements.
+The modules work together through explicit interfaces and shared data contracts. Normal tasks and parallel tasks must follow the same registered-tool, security, execution, observation, recovery, and verification requirements.
+
+A. INPUT AND MISSION PLANNING FLOW
 
 USER INPUT
     |
@@ -209,126 +212,252 @@ USER INPUT
     v
 7. DEPENDENCY MANAGER
     |
-    +--------------------------------------+
-    |                                      |
-    v                                      v
-NORMAL TASK PATH                    PARALLEL TASK PATH
-    |                                      |
-    |                              17. AGENT COORDINATOR
-    |                                      |
-    |                              Identify independent tasks
-    |                                      |
-    |                              Assign scoped task contexts
-    |                                      |
-    |                              Coordinate eligible agents
-    |                                      |
-    |                              Each assigned task follows
-    |                              its own execution path
-    |                                      |
-    +------------------+-------------------+
+    v
+Identify task dependencies and execution constraints
+    |
+    +-------------------------------+
+    |                               |
+    v                               v
+NORMAL TASKS                  INDEPENDENT PARALLEL TASKS
+    |                               |
+    |                               v
+    |                       17. AGENT COORDINATOR
+    |                               |
+    |                       Identify eligible independent tasks
+    |                               |
+    |                       Assign separate task contexts
+    |                               |
+    |                       Assign scoped agent responsibilities
+    |                               |
+    |                       Coordinate task execution
+    |                               |
+    +---------------+---------------+
+                    |
+                    v
+          B. TASK EXECUTION FLOW
+
+
+B. AUTHORIZED TASK EXECUTION FLOW
+
+Every normal task and every parallel task must independently follow this execution chain.
+
+Each task must preserve its own:
+- Mission ID
+- Task ID
+- Execution ID
+- Correlation ID
+- Tool ID
+- Authorization context
+- Approval reference, when required
+- Evidence references
+- Execution and verification status
+
+For each assigned task:
+
+8. TOOL REGISTRY
+    |
+    v
+9. TOOL ROUTER
+    |
+    v
+10. SECURITY MANAGER
+    |
+    v
+Validate permissions, risk, authorization, and approval
+    |
+    v
+11. AUTOMATION ENGINE
+    |
+    v
+12. OBSERVER
+    |
+    v
+13. VERIFICATION ENGINE
+    |
+    +-------------------------------+
+    |                               |
+    v                               v
+VERIFIED TASK RESULT          FAILED / INCOMPLETE /
+    |                         CONFLICTING / UNVERIFIED
+    |                               |
+    |                               v
+    |                       14. RECOVERY MANAGER
+    |                               |
+    |                 +-------------+-------------+
+    |                 |                           |
+    |                 v                           v
+    |             SAFE RETRY               ROLLBACK REQUIRED
+    |                 |                           |
+    |                 v                           v
+    |        Revalidate authorization      15. ROLLBACK MANAGER
+    |        and retry limits                       |
+    |                 |                           v
+    |                 v                    Restore protected state
+    |        11. AUTOMATION ENGINE                  |
+    |                 |                           v
+    |                 v                    OBSERVE RESTORED STATE
+    |        12. OBSERVER                           |
+    |                 |                           v
+    |                 v                    13. VERIFICATION ENGINE
+    |        13. VERIFICATION ENGINE                |
+    |                 |                           |
+    |          +------+-------+                   |
+    |          |              |                   |
+    |          v              v                   v
+    |       VERIFIED      STILL FAILED       ROLLBACK VERIFIED
+    |          |              |                   |
+    |          |              v                   |
+    |          |       Stop when retry             |
+    |          |       limit is exhausted          |
+    |          |              |                   |
+    |          |              v                   |
+    |          |       Mark task unresolved        |
+    |          |              |                   |
+    +----------+--------------+-------------------+
                        |
                        v
-              TASK EXECUTION PATH
-                       |
-                       v
-              8. TOOL REGISTRY
-                       |
-                       v
-              9. TOOL ROUTER
-                       |
-                       v
-              10. SECURITY MANAGER
-                       |
-                       v
-              11. AUTOMATION ENGINE
-                       |
-                       v
-              12. OBSERVER
-                       |
-                       v
-              13. VERIFICATION ENGINE
-                       |
-             +---------+---------+
-             |                   |
-             v                   v
-       VERIFIED TASK        FAILED OR
-          RESULT          UNVERIFIED TASK
-             |                   |
-             |                   v
-             |           14. RECOVERY MANAGER
-             |                   |
-             |           +-------+-------+
-             |           |               |
-             |           v               v
-             |        SAFE RETRY    ROLLBACK REQUIRED
-             |                           |
-             |                           v
-             |                  15. ROLLBACK MANAGER
-             |                           |
-             |                           v
-             |                    RE-VERIFICATION
-             |                           |
-             +-------------+-------------+
-                           |
-                           v
-              PARALLEL RESULT AGGREGATION
-                           |
-                           v
-              17. AGENT COORDINATOR
-                           |
-                           v
-              Check task results, failures,
-              missing results, and conflicts
-                           |
-                           v
-              5. MISSION COMMANDER
-                           |
-                           v
-              MISSION-LEVEL VERIFICATION
-                           |
-                  +--------+--------+
-                  |                 |
-                  v                 v
-             VERIFIED          UNRESOLVED
-              MISSION            RESULT
-                  |                 |
-                  |                 v
-                  |          Recovery or rollback
-                  |          under security controls
-                  |                 |
-                  |                 v
-                  |          Re-verification
-                  |                 |
-                  +--------+--------+
-                           |
-                           v
-                  16. WORKFLOW MEMORY
-                           |
-                           v
-                  18. REPORTING ENGINE
-                           |
-                           v
-                       USER REPORT
+              C. TASK RESULT HANDLING
+
+
+C. TASK RESULT HANDLING AND AGGREGATION
+
+For normal execution:
+- The task result must be passed to the Mission Commander with its evidence and status.
+
+For parallel execution:
+- Each assigned task must return its own result to the Agent Coordinator.
+- The Agent Coordinator must check completed, failed, missing, cancelled, and conflicting task results.
+- Results must not be merged in a way that loses task identity, authorization context, or evidence.
+- The Agent Coordinator must provide the aggregated task results to the Mission Commander.
+
+                    |
+                    v
+             17. AGENT COORDINATOR
+             (Parallel result aggregation)
+                    |
+                    v
+             5. MISSION COMMANDER
+                    |
+                    v
+             D. MISSION-LEVEL OUTCOME
+
+
+D. MISSION-LEVEL OUTCOME AND VERIFICATION
+
+The Mission Commander owns mission-level state transitions and outcome decisions.
+
+The Verification Engine verifies individual task outcomes using evidence.
+
+The Agent Coordinator aggregates task results and reports missing, failed, or conflicting results.
+
+The Mission Commander evaluates whether all required task outcomes and mission-level acceptance conditions have been satisfied.
+
+                    |
+                    v
+        Evaluate required task results,
+        dependencies, and mission conditions
+                    |
+             +------+------+
+             |             |
+             v             v
+       MISSION VERIFIED   MISSION UNRESOLVED /
+             |             PARTIALLY SUCCEEDED /
+             |             FAILED / CANCELLED
+             |                    |
+             |                    v
+             |             Recovery or rollback
+             |             only when appropriate,
+             |             authorized, and safe
+             |                    |
+             |                    v
+             |             Re-verify affected
+             |             task and mission state
+             |                    |
+             |             +------+------+
+             |             |             |
+             |             v             v
+             |        VERIFIED       STILL UNRESOLVED
+             |             |             |
+             +-------------+             |
+                           |             |
+                           v             v
+                E. FINAL OUTCOME GATE
+
+
+E. WORKFLOW MEMORY AND REPORTING
+
+Only eligible, verified, successful, and policy-approved workflow information may be stored in Workflow Memory.
+
+Unresolved, failed, partially succeeded, cancelled, or unverified mission outcomes must not be stored as successful workflows.
+
+                    |
+          +---------+---------+
+          |                   |
+          v                   v
+   VERIFIED SUCCESS     UNRESOLVED OR
+   AND ELIGIBLE DATA    NON-SUCCESS OUTCOME
+          |                   |
+          v                   |
+   16. WORKFLOW MEMORY        |
+          |                   |
+          +---------+---------+
+                    |
+                    v
+            18. REPORTING ENGINE
+                    |
+                    v
+       Report actual mission outcome,
+       evidence, limitations, and recovery
+       status in Telugu or selected language
+                    |
+                    v
+                  USER
+
 
 Execution and Security Rules:
 
-1. Every task must use tools registered in the Tool Registry.
-2. Every task must pass through the Tool Router and Security Manager before execution.
-3. Parallel agents must not bypass security, permissions, or approval requirements.
-4. Each parallel task must maintain its own task identity, execution context, authorization context, and evidence references.
-5. One agent's authorization must not automatically authorize another agent's task.
-6. The Automation Engine may execute only authorized operations.
-7. The Observer must collect evidence of actual execution outcomes.
-8. The Verification Engine must verify each task outcome using available evidence.
-9. Failed, incomplete, conflicting, or unverified task results must not be reported as successful.
-10. The Agent Coordinator must aggregate parallel task results and identify missing, failed, or conflicting results.
-11. The Mission Commander must not declare mission success while required tasks remain unresolved.
-12. Recovery and rollback operations must follow the same applicable security, authorization, observation, and verification requirements.
-13. Workflow Memory must store only eligible, verified, and policy-approved workflow information.
-14. Reporting Engine must report the verified mission outcome and clearly disclose unresolved limitations.
+1. Every task must use tools registered and validated in the Tool Registry.
 
-The diagram represents logical responsibilities and relationships. Each parallel task follows its own authorized execution and verification path. The detailed operation order, interface contracts, permitted dependencies, and failure-handling rules must follow the System Boundaries and Module Interfaces documents.
-3.2 Canonical Module Registry
+2. Every task must pass through the Tool Router and Security Manager before execution.
+
+3. Every parallel task must follow its own complete authorized execution path. Parallel execution must not bypass tool registration, routing, security, observation, or verification.
+
+4. Every parallel task must maintain its own task identity, execution context, authorization context, approval references, and evidence references.
+
+5. One agent's authorization or approval must never automatically authorize another agent's task.
+
+6. The Automation Engine may execute only operations authorized for that specific task and execution context.
+
+7. The Observer must collect evidence of actual execution outcomes, including relevant failures and recovery operations.
+
+8. The Verification Engine must verify each task outcome against its expected result and available evidence. A successful tool response alone is not proof of task completion.
+
+9. Failed, incomplete, conflicting, cancelled, or unverified task results must not be reported as successful.
+
+10. The Agent Coordinator must aggregate parallel task results without losing task identity, evidence, or authorization boundaries. It must identify missing, failed, cancelled, and conflicting results.
+
+11. The Mission Commander owns mission-level state transitions and must not declare mission success while required tasks or mission acceptance conditions remain unresolved.
+
+12. Recovery Manager must apply bounded retry policies. Every retry must respect retry limits, revalidate applicable authorization, and undergo verification again.
+
+13. If retries are exhausted or recovery is unsafe, the task must be marked unresolved or failed and its actual outcome must be reported.
+
+14. Rollback Manager must restore only an appropriate protected state through an authorized rollback operation. The restored state must be observed and verified before rollback is reported as successful.
+
+15. A task-level verification result must not automatically establish mission-level success. Mission success requires the Mission Commander's evaluation of all required task results and mission acceptance conditions.
+
+16. Workflow Memory must store only eligible, verified, successful, and policy-approved workflow information. Failed, unresolved, partial, cancelled, or unverified outcomes must not be recorded as successful workflows.
+
+17. Reporting Engine must report the actual mission outcome, including partial completion, unresolved failures, skipped tasks, and rollback status. It must never hide an unresolved result.
+
+18. Recovery and rollback operations must follow the same applicable security, authorization, observation, evidence, and verification requirements as normal execution.
+
+19. All applicable modules must preserve relevant request, mission, task, plan, execution, tool, approval, verification, and correlation identifiers.
+
+20. The detailed operation order, interface contracts, permitted dependencies, state transitions, retry policies, and failure-handling rules must remain consistent with the System Boundaries and Module Interfaces documents.
+
+The diagram represents logical responsibilities and relationships. Each normal task and each parallel task follows the same authorized execution and verification chain. Parallel tasks remain independently scoped until their results are aggregated by the Agent Coordinator. Mission-level success is determined separately from individual task success.
+
 
 The following 18 names are the official module names.
 
