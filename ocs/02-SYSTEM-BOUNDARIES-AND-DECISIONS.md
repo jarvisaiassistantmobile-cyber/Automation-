@@ -149,7 +149,7 @@ USER INPUT
     ↓
 16. WORKFLOW MEMORY — WHEN ELIGIBLE
     ↓
-17. REPORTING ENGINE
+18. REPORTING ENGINE
 
 Parallel coordination: Module 17, Agent Coordinator, coordinates eligible independent tasks across the planning and execution lifecycle.
 
