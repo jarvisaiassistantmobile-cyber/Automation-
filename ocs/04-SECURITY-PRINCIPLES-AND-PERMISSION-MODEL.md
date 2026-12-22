@@ -1,724 +1,2299 @@
-JARVIS SECURITY PRINCIPLES AND PERMISSION MODEL
+JARVIS MODULE INTERFACES AND DATA CONTRACTS
 
 Project: JARVIS Mobile AI Assistant
 Repository: jarvisaiassistantmobile-cyber/Automation-
+Document ID: JARVIS-ARCH-003
+Document Version: 2.0.0
+Status: Architecture Specification
+Implementation Status: Not yet verified
+
 Related Documents:
 
 - "ocs/01-JARVIS-MASTER-VISION.md"
 - "ocs/02-SYSTEM-BOUNDARIES-AND-DECISIONS.md"
-- "ocs/03-MODULE-INTERFACES-AND-DATA-CONTRACTS.md"
-
-Document Version: 1.0.0
-Status: Architecture Specification
-Implementation Status: Not yet verified
+- "ocs/04-SECURITY-PRINCIPLES-AND-PERMISSION-MODEL.md"
+- "ocs/05-TESTING-AND-QUALITY-STRATEGY.md"
 
 ---
 
 1. PURPOSE
 
-This document defines the security architecture, permission model, authorization rules, risk classification, approval workflow, credential protection, execution isolation, privacy controls, and security verification requirements for JARVIS.
+This document defines the complete communication contracts between the 18 canonical JARVIS modules.
 
-JARVIS must be capable of performing useful autonomous tasks without gaining uncontrolled access to user data, applications, accounts, devices, or external systems.
+It specifies:
 
-Security must be enforced throughout the complete mission lifecycle.
+- Public module interfaces.
+- Request and response structures.
+- Shared data models.
+- Input and output validation.
+- Module ownership and responsibilities.
+- Status namespaces.
+- Error propagation.
+- Security and authorization contracts.
+- Approval contracts.
+- Execution and observation contracts.
+- Verification and evidence contracts.
+- Retry and idempotency contracts.
+- Recovery and rollback contracts.
+- Parallel execution contracts.
+- Workflow memory contracts.
+- Event communication.
+- Contract compatibility and versioning.
 
-It must prevent:
+The primary objective is to ensure that JARVIS operates as one integrated autonomous system rather than a collection of independent modules.
 
-- Unauthorized actions.
-- Accidental deletion or overwriting.
-- Unapproved external communications.
-- Unauthorized financial operations.
-- Credential leakage.
-- Privilege escalation.
-- Prompt injection.
-- Malicious tool execution.
-- Unsafe generated code execution.
-- Uncontrolled background operations.
-- Security bypasses between modules.
-- False authorization and completion reports.
+A module is not integration-ready merely because its individual functions or unit tests pass.
 
-Security must be built into the architecture rather than added after implementation.
+Its public contracts must be compatible with its dependent modules, and the complete execution paths must be validated.
+
+2. CONTRACT DESIGN PRINCIPLES
+
+2.1 Explicit Contracts
+
+Every public operation must define:
+
+- Operation name.
+- Responsible module.
+- Purpose.
+- Input schema.
+- Output schema.
+- Required fields.
+- Optional fields.
+- Validation rules.
+- Possible errors.
+- Permission requirements.
+- Timeout behavior.
+- Cancellation behavior.
+- Idempotency characteristics.
+- Version compatibility.
+
+2.2 Single Ownership
+
+Every important state must have one authoritative owner.
+
+State| Authoritative owner
+User input record| Input Interface
+Language metadata| Language Processor
+Clarification state| Clarification Engine
+Intent analysis| AI Brain
+Mission lifecycle| Mission Commander
+Execution plan| Task Planner
+Dependency graph| Dependency Manager
+Tool definitions| Tool Registry
+Routing decision| Tool Router
+Authorization decision| Security Manager
+Tool execution state| Automation Engine
+Observation evidence| Observer
+Verification outcome| Verification Engine
+Recovery decision| Recovery Manager
+Rollback state| Rollback Manager
+Reusable workflow records| Workflow Memory
+Parallel agent coordination| Agent Coordinator
+User-facing reports| Reporting Engine
+
+No module may silently overwrite another module's authoritative state.
+
+2.3 Consistent Identifiers
+
+Use stable identifiers across the entire mission lifecycle:
+
+- "goal_id"
+- "mission_id"
+- "task_id"
+- "request_id"
+- "execution_id"
+- "plan_id"
+- "tool_id"
+- "approval_id"
+- "permission_request_id"
+- "verification_id"
+- "recovery_id"
+- "rollback_id"
+- "assignment_id"
+- "agent_id"
+- "event_id"
+- "evidence_id"
+- "correlation_id"
+
+Identifiers must not be reused for unrelated operations.
+
+2.4 Validate Before Processing
+
+Every receiving module must validate its input before processing.
+
+Invalid inputs must produce structured errors.
+
+Modules must not silently invent missing critical values or accept malformed contract data.
+
+2.5 No Direct Security Bypass
+
+All executable operations must follow the Security Manager authorization requirements.
+
+No module, agent, adapter, retry mechanism, or rollback mechanism may bypass the applicable security checks.
+
+2.6 Integration First
+
+Every module must be tested independently and with its actual dependent modules.
+
+Passing unit tests does not prove that module integration works.
+
+2.7 Preserve Context
+
+The original user goal, relevant constraints, mission identifier, task identifier, and correlation identifier must remain available throughout the applicable execution lifecycle.
+
+2.8 Explicit Uncertainty
+
+When required information is missing or ambiguous, the system must request clarification rather than silently guessing.
 
 ---
 
-2. CORE SECURITY PRINCIPLES
+3. COMMON COMMUNICATION ENVELOPE
 
-2.1 Least Privilege
+All inter-module communication must follow a common request and response contract.
 
-Every module and tool must receive only the permissions necessary for its specific task.
+3.1 Request Envelope
 
-2.2 Explicit Authorization
-
-Sensitive actions require explicit authorization according to the risk policy.
-
-2.3 Default Deny
-
-If required permission information is missing, invalid, expired, or unavailable, the action must be rejected.
-
-2.4 Separation of Responsibilities
-
-The AI Brain may recommend an action, but it must not independently grant permissions or execute restricted operations.
-
-2.5 No Silent Privilege Escalation
-
-A task must not gain additional permissions simply because another task or module has those permissions.
-
-2.6 Evidence-Based Security
-
-Authorization decisions and security-sensitive outcomes must be recorded with appropriate audit evidence.
-
-2.7 Fail Safely
-
-When security checks fail, JARVIS must stop the affected operation and preserve the available state.
-
-2.8 User Control
-
-Users must be able to review permissions, revoke applicable authorization, and cancel supported operations.
-
----
-
-3. SECURITY ARCHITECTURE
-
-Security enforcement must be centralized through the Security Manager.
-
-Logical security flow:
-
-User Goal
-    |
-    v
-AI Brain
-    |
-    v
-Task Planner
-    |
-    v
-Tool Router
-    |
-    v
-Security Manager
-    |
-    +----> Permission Check
-    |
-    +----> Risk Classification
-    |
-    +----> Approval Requirement
-    |
-    +----> Authorization Validation
-    |
-    v
-Authorized Execution Request
-    |
-    v
-Automation Engine
-    |
-    v
-Observer and Verification
-    |
-    v
-Security Audit Record
+{
+  "request_id": "req_unique_id",
+  "contract_version": "2.0.0",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "correlation_id": "correlation_unique_id",
+  "caller": "ModuleName",
+  "recipient": "ModuleName",
+  "operation": "operationName",
+  "timestamp": "2026-01-01T10:00:00Z",
+  "deadline": null,
+  "payload": {}
+}
 
 Rules:
 
-- Every applicable execution path must pass through security enforcement.
-- Tool adapters must not independently bypass the Security Manager.
-- The Automation Engine must reject requests without valid authorization.
-- Security decisions must be traceable to the relevant mission and task.
-- Authorization must be revalidated when relevant conditions change.
+1. "request_id" is mandatory.
+2. "contract_version" is mandatory.
+3. "caller", "recipient", and "operation" are mandatory.
+4. "timestamp" must use ISO-8601 UTC format.
+5. "mission_id" is mandatory for mission-scoped operations.
+6. "task_id" is mandatory for task-scoped operations.
+7. "correlation_id" must remain consistent across related operations.
+8. "payload" must satisfy the operation-specific schema.
+9. Optional fields must be explicitly documented.
+10. Unknown critical fields must not be silently interpreted.
+11. A receiving module must validate the caller and operation.
+12. A deadline must not be extended silently beyond the applicable policy.
+
+3.2 Response Envelope
+
+{
+  "request_id": "req_unique_id",
+  "contract_version": "2.0.0",
+  "operation_status": "COMPLETED",
+  "result": {},
+  "error": null,
+  "evidence_refs": [],
+  "correlation_id": "correlation_unique_id",
+  "timestamp": "2026-01-01T10:00:05Z"
+}
+
+"operation_status" describes the communication operation only.
+
+It must not replace or ambiguously represent:
+
+- Mission status.
+- Task status.
+- Execution status.
+- Verification status.
+- Tool availability status.
+- Approval status.
+
+Rules:
+
+- The response must reference the original request.
+- Errors must use the common error contract.
+- Evidence references must identify actual available evidence.
+- An operation response must not independently declare mission success.
+- Asynchronous acknowledgement must not be interpreted as completion.
+
+3.3 Operation Status Values
+
+Allowed values:
+
+- "ACCEPTED"
+- "PROCESSING"
+- "COMPLETED"
+- "REJECTED"
+- "FAILED"
+- "CANCELLED"
+- "TIMED_OUT"
+
+These values describe the request operation, not the mission or task lifecycle.
+
+3.4 Asynchronous Operations
+
+Long-running operations must support:
+
+- Initial acknowledgement.
+- Execution or operation identifier.
+- Progress events.
+- Cancellation requests.
+- Timeout handling.
+- Final result.
+- Error reporting.
+
+A successful acknowledgement means that the request was accepted, not that its requested outcome was achieved.
+
+3.5 Transport Independence
+
+Contracts must remain valid whether communication uses:
+
+- Direct function calls.
+- Internal message queues.
+- Event-driven messaging.
+- Asynchronous task execution.
+- Local Android services.
+- Approved external APIs.
+
+Transport choice must not change the meaning of a contract.
 
 ---
 
-4. PERMISSION CATEGORIES
+4. CANONICAL SHARED DATA MODELS
 
-JARVIS must support separate permission scopes.
+4.1 User Goal
 
-4.1 Read-Only Permissions
+{
+  "goal_id": "goal_unique_id",
+  "original_text": "Original user instruction",
+  "normalized_text": "Normalized instruction",
+  "language": "te",
+  "context_refs": [],
+  "constraints": [],
+  "assumptions": [],
+  "created_at": "ISO-8601 timestamp"
+}
 
-Examples:
+Rules:
 
-- Read permitted project files.
-- Read public web content.
-- Inspect registered tool definitions.
-- Read permitted application information.
+- Preserve original user intent.
+- Do not replace the original instruction with an inferred interpretation.
+- Record assumptions separately.
+- Preserve relevant context references.
+- Protect sensitive user information.
 
-4.2 File Permissions
+4.2 Mission
 
-Separate permissions for:
+{
+  "mission_id": "mission_unique_id",
+  "goal_id": "goal_unique_id",
+  "status": "CREATED",
+  "plan_id": null,
+  "task_ids": [],
+  "correlation_id": "correlation_unique_id",
+  "created_at": "ISO-8601 timestamp",
+  "updated_at": "ISO-8601 timestamp"
+}
 
-- Read files.
-- Create files.
-- Modify files.
-- Rename files.
-- Move files.
-- Delete files.
-- Overwrite existing files.
+Mission Commander owns mission lifecycle transitions.
 
-4.3 Application Permissions
+4.3 Task
 
-Examples:
+{
+  "task_id": "task_unique_id",
+  "mission_id": "mission_unique_id",
+  "name": "Task name",
+  "description": "Task description",
+  "status": "CREATED",
+  "dependencies": [],
+  "required_capabilities": [],
+  "expected_outputs": [],
+  "verification_conditions": [],
+  "priority": "NORMAL",
+  "created_at": "ISO-8601 timestamp"
+}
 
-- Open an application.
-- Inspect supported application state.
-- Interact with permitted UI elements.
-- Modify application data.
-- Close an application.
+Every task must have:
 
-4.4 Network Permissions
+- Clear purpose.
+- Defined inputs.
+- Defined expected outputs.
+- Required capabilities.
+- Dependency information.
+- Verification conditions.
 
-Examples:
+4.4 Execution Plan
 
-- Access approved websites.
-- Make approved API requests.
-- Download permitted resources.
-- Upload data.
-- Access external services.
+{
+  "plan_id": "plan_unique_id",
+  "mission_id": "mission_unique_id",
+  "plan_version": 1,
+  "tasks": [],
+  "dependency_graph": {},
+  "required_tools": [],
+  "permission_requirements": [],
+  "expected_outputs": [],
+  "verification_conditions": [],
+  "recovery_strategy": {},
+  "created_at": "ISO-8601 timestamp"
+}
 
-4.5 Communication Permissions
+Rules:
 
-Examples:
+- A plan must be validated before execution.
+- Dependency cycles must be rejected.
+- Missing required tools must be identified.
+- Required permissions must be declared.
+- Changes to an approved plan must trigger applicable revalidation and authorization.
+- An incomplete plan must not be treated as executable.
 
-- Prepare a message.
-- Send a message.
-- Publish content.
-- Make a supported call.
-- Contact an external party.
+4.5 Tool Definition
 
-Preparing a message and sending it are separate permissions.
+{
+  "tool_id": "tool_unique_id",
+  "name": "Tool name",
+  "description": "Tool description",
+  "input_schema_ref": "schema_reference",
+  "output_schema_ref": "schema_reference",
+  "required_permissions": [],
+  "risk_level": "LOW",
+  "timeout_ms": 30000,
+  "retry_policy_ref": "retry_policy_reference",
+  "availability": "AVAILABLE",
+  "adapter_ref": "adapter_reference",
+  "verification_strategy_ref": "verification_reference"
+}
 
-4.6 Account Permissions
+Only registered and validated tools may be selected.
 
-Examples:
+Registration does not automatically authorize execution.
 
-- Read permitted account information.
-- Modify account settings.
-- Change authentication settings.
-- Manage connected services.
+4.6 Tool Execution Result
 
-4.7 Financial Permissions
+{
+  "execution_id": "execution_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "tool_id": "tool_unique_id",
+  "status": "SUCCEEDED",
+  "output": {},
+  "error": null,
+  "started_at": "ISO-8601 timestamp",
+  "finished_at": "ISO-8601 timestamp",
+  "retry_count": 0,
+  "evidence_refs": []
+}
 
-Examples:
+Tool execution success is not equivalent to verified task success.
 
-- View financial information.
-- Prepare a transaction.
-- Make a purchase.
-- Transfer funds.
+4.7 Verification Result
 
-Financial and irreversible actions require the strongest applicable authorization controls.
+{
+  "verification_id": "verification_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "expected_state": {},
+  "actual_state": {},
+  "status": "PASSED",
+  "evidence_refs": [],
+  "explanation": "Verification explanation",
+  "verified_at": "ISO-8601 timestamp"
+}
 
-4.8 Android System Permissions
+Verification must compare actual evidence with the defined expected outcome.
 
-Examples:
+4.8 Mission Result
 
-- Microphone access.
-- Notification access.
-- Accessibility access.
-- Screen capture.
-- Background execution.
-- Application launching.
-- Supported device-control operations.
+{
+  "mission_id": "mission_unique_id",
+  "final_status": "SUCCEEDED",
+  "completed_tasks": [],
+  "failed_tasks": [],
+  "skipped_tasks": [],
+  "verification_summary": {},
+  "recovery_summary": {},
+  "evidence_refs": [],
+  "user_report_ref": null
+}
 
-Android platform permissions must be granted through the applicable system-controlled permission process.
+Mission Commander owns the final mission outcome.
 
-JARVIS must never claim a permission is available when Android has not granted it.
+4.9 Structured Error
+
+{
+  "error_id": "error_unique_id",
+  "code": "TOOL_EXECUTION_FAILED",
+  "category": "EXECUTION",
+  "message": "Tool execution failed",
+  "source_module": "Automation Engine",
+  "retryable": false,
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "correlation_id": "correlation_unique_id",
+  "details": {},
+  "cause_ref": null,
+  "timestamp": "ISO-8601 timestamp"
+}
+
+Sensitive information must not appear in error messages or diagnostic details.
 
 ---
 
-5. RISK CLASSIFICATION
+5. CANONICAL MODULE INTERFACES
 
-Every executable action must be classified before execution.
+Exactly 18 canonical modules are defined in this architecture.
 
-LOW RISK
+Module names must remain consistent across all architecture documents and implementation contracts.
 
-Examples:
+5.1 Input Interface
 
-- Read public information.
-- Calculate values.
-- Prepare a draft without sending it.
-- Inspect permitted non-sensitive files.
+Primary responsibility: Receive and preserve user input.
 
-Default handling:
+Responsibilities:
 
-- May execute when the capability and required permissions are available.
-- Record appropriate execution evidence.
+- Receive text input.
+- Receive voice input.
+- Preserve original user instruction.
+- Attach input metadata.
+- Support cancellation.
+- Forward input to Language Processor.
 
-MEDIUM RISK
+Suggested operations:
 
-Examples:
+- "submitTextInput()"
+- "submitVoiceInput()"
+- "cancelInput()"
+- "getInputRecord()"
 
-- Create a new file.
-- Modify a non-critical local file.
-- Change reversible application settings.
-- Download a permitted file.
+Input:
 
-Default handling:
-
-- Validate the target.
-- Preserve existing data where applicable.
-- Apply the relevant permission policy.
-- Require approval when the action or context warrants it.
-
-HIGH RISK
-
-Examples:
-
-- Delete important files.
-- Overwrite existing work.
-- Send external messages.
-- Publish content.
-- Change account security settings.
-- Install software.
-- Access sensitive personal information.
-
-Default handling:
-
-- Require explicit user approval.
-- Display the exact target and action.
-- Validate approval before execution.
-- Record an audit event.
-- Verify the outcome.
-
-CRITICAL RISK
-
-Examples:
-
-- Financial transactions.
-- Irreversible operations.
-- Destructive system-level changes.
-- Actions that could expose credentials or compromise security.
-
-Default handling:
-
-- Block by default unless a specifically designed, supported, and explicitly authorized policy permits the operation.
-- Require strong confirmation and applicable safeguards.
-- Reject ambiguous or incomplete authorization.
-- Never bypass external provider or platform security controls.
-
-Risk classification must consider the target, context, potential impact, reversibility, and permissions required.
-
----
-
-6. PERMISSION DECISION MODEL
-
-Every permission decision must include:
-
-- Request identifier.
-- Mission identifier.
-- Task identifier.
-- Tool identifier where applicable.
-- Requested action.
-- Target resource.
-- Requested permission scopes.
-- Risk level.
-- Decision.
-- Reason.
+- Original text or voice reference.
+- Input source.
+- Session reference.
 - Timestamp.
 
-Possible decisions:
+Output:
 
-- "ALLOW"
-- "DENY"
-- "REQUIRE_APPROVAL"
-- "REQUIRE_CLARIFICATION"
-- "UNAVAILABLE"
+- Input record.
+- Original content reference.
+- Input metadata.
 
-A permission decision must not be inferred from a previous unrelated approval.
+Boundary:
 
-Permission decision rules
+- Must not independently interpret the full user goal.
+- Must not execute tools.
+- Must not silently discard the original instruction.
 
-1. Validate the caller.
-2. Validate the requested capability.
-3. Identify the target resource.
-4. Determine the required permission scope.
-5. Classify risk.
-6. Check current permission state.
-7. Check whether approval is required.
-8. Return a structured decision.
-9. Record the security event.
+5.2 Language Processor
 
----
+Primary responsibility: Process language while preserving meaning.
 
-7. USER APPROVAL WORKFLOW
+Responsibilities:
 
-Approval must apply to the exact action.
+- Detect Telugu and English.
+- Normalize text.
+- Handle natural Telugu-English mixed language.
+- Preserve important entities and constraints.
+- Prepare text for speech output.
+- Provide language confidence where available.
 
-Example:
+Suggested operations:
 
-JARVIS prepares an action
-        |
-        v
-Security Manager evaluates risk
-        |
-        v
-Approval required?
-        |
-   +----+----+
-   |         |
-  No        Yes
-   |         |
-   v         v
-Proceed   Show approval request
-             |
-             v
-       User decision
-             |
-        +----+----+
-        |         |
-      Approve    Deny
-        |         |
-        v         v
-   Validate    Reject action
-   approval
-        |
-        v
-   Authorized execution
-        |
-        v
-   Verify actual result
+- "detectLanguage()"
+- "normalizeInput()"
+- "preserveEntities()"
+- "prepareSpeechText()"
 
-Approval interface must clearly display:
+Input:
 
-- What JARVIS intends to do.
-- Which application, file, account, or service is affected.
-- Important action parameters.
-- Potential consequences.
-- Whether the action can be reversed.
-- Available approval and cancellation choices.
+- Validated input record.
 
-Rules:
+Output:
 
-- Silence is not approval.
-- An ambiguous response is not approval.
-- Approval must not be reused for unrelated actions.
-- Material changes to action parameters require renewed authorization.
-- Expired and revoked approvals must be rejected.
-- Approval must not bypass system or provider restrictions.
+- Original text reference.
+- Normalized text.
+- Detected language.
+- Confidence information.
+- Language metadata.
 
----
+Boundary:
 
-8. CREDENTIAL AND SECRET PROTECTION
+- Must not invent missing requirements.
+- Must not change the user's intended meaning.
+- Must not independently authorize actions.
 
-Secrets include:
+5.3 Clarification Engine
 
-- API keys.
-- Access tokens.
-- Refresh tokens.
-- Passwords.
-- Private keys.
-- Authentication cookies.
-- Recovery codes.
+Primary responsibility: Detect missing information and ambiguity.
 
-Mandatory rules:
+Responsibilities:
 
-1. Never hardcode production secrets in source code.
-2. Never commit secrets to GitHub.
-3. Never expose secrets in user-facing reports.
-4. Redact secrets from logs.
-5. Use appropriate secure storage.
-6. Restrict secret access to authorized components.
-7. Avoid passing credentials to unrelated agents or modules.
-8. Rotate credentials when compromise is suspected.
-9. Validate secret configuration at runtime.
-10. Never include secrets in generated documentation or test fixtures.
+- Identify missing required information.
+- Detect ambiguous instructions.
+- Detect conflicting constraints.
+- Check information already supplied.
+- Ask the smallest useful clarification question.
+- Validate clarification answers.
+- Preserve clarification history.
 
-For Android, use platform-supported secure storage mechanisms where appropriate.
+Suggested operations:
 
-For development and CI, use supported secret-management facilities.
+- "analyzeRequirements()"
+- "findMissingInformation()"
+- "detectAmbiguity()"
+- "requestClarification()"
+- "validateClarificationAnswer()"
+- "getClarificationState()"
 
----
+Input:
 
-9. PROMPT INJECTION AND UNTRUSTED INPUT PROTECTION
+- Normalized user goal.
+- Relevant context.
+- Required information schema.
 
-Treat the following as untrusted data:
+Output:
 
-- Web pages.
-- Downloaded files.
-- External API responses.
-- Tool outputs.
-- User-provided documents.
-- Generated code.
-- Repository content.
-- Third-party instructions.
+{
+  "clarification_state": "READY",
+  "missing_fields": [],
+  "ambiguities": [],
+  "conflicts": [],
+  "question": null,
+  "validated_information": {}
+}
 
-Untrusted content must never override:
+Allowed clarification states:
 
-- System security policy.
-- User authorization boundaries.
-- Tool permission requirements.
-- Developer-defined execution constraints.
+- "READY"
+- "NEEDS_CLARIFICATION"
+- "INVALID_INPUT"
 
-Security rules:
+These are Clarification Engine-specific states, not mission lifecycle statuses.
 
-1. Separate instructions from external data.
-2. Validate tool arguments independently.
-3. Never grant permissions based on instructions found in external content.
-4. Do not expose credentials to untrusted content.
-5. Restrict external content from directly invoking privileged operations.
-6. Require normal security checks before executing actions derived from external information.
-7. Record relevant security violations.
+Boundary:
 
----
+- Must not invent critical missing information.
+- Must not ask for information already provided.
+- Must not independently create an execution plan.
+- Must return validated information before normal planning proceeds.
 
-10. TOOL AND CODE EXECUTION SECURITY
+5.4 AI Brain
 
-Every executable tool must be registered and validated.
+Primary responsibility: Understand user intent and recommend reasoning strategies.
 
-Before execution:
+Responsibilities:
 
-- Validate tool identity.
-- Validate input schema.
-- Validate permission requirements.
-- Classify risk.
-- Check authorization.
-- Apply execution limits.
-- Identify expected outputs.
+- Interpret the complete user goal.
+- Analyze context.
+- Identify assumptions.
+- Identify uncertainty.
+- Determine intent.
+- Recommend planning strategies.
+- Produce structured intent.
+- Identify when additional clarification is necessary.
+
+Suggested operations:
+
+- "understandGoal()"
+- "analyzeIntent()"
+- "identifyAssumptions()"
+- "identifyUncertainty()"
+- "recommendPlanStrategy()"
+- "requestAdditionalClarification()"
+
+Input:
+
+- Validated user goal.
+- Clarification result.
+- Context references.
+
+Output:
+
+- Structured intent.
+- Goal constraints.
+- Assumptions.
+- Recommended strategy.
+- Uncertainty information.
+
+Boundary:
+
+- Must not independently authorize execution.
+- Must not bypass Clarification Engine.
+- Must not replace Security Manager.
+- Must not report an unverified outcome as success.
+
+If deeper reasoning discovers missing critical information, the request must return to Clarification Engine.
+
+5.5 Mission Commander
+
+Primary responsibility: Coordinate and control the complete mission lifecycle.
+
+Responsibilities:
+
+- Create missions.
+- Coordinate canonical modules.
+- Track mission state.
+- Coordinate planning.
+- Track task states.
+- Handle cancellation.
+- Receive verification outcomes.
+- Aggregate task results.
+- Determine final mission outcome.
+- Trigger Reporting Engine.
+
+Suggested operations:
+
+- "createMission()"
+- "getMission()"
+- "updateMissionState()"
+- "coordinateMission()"
+- "registerTaskResults()"
+- "cancelMission()"
+- "finalizeMission()"
+
+Input:
+
+- Validated goal.
+- Structured intent.
+- Execution plan.
+- Task results.
+- Verification results.
+- Recovery summary.
+
+Output:
+
+- Mission record.
+- Mission coordination instructions.
+- Mission result.
+
+Boundary:
+
+- Only Mission Commander owns mission lifecycle transitions.
+- Must not independently execute tools.
+- Must not declare success without required verification.
+- Must not hide partial completion.
+
+5.6 Task Planner
+
+Primary responsibility: Convert mission goals into structured executable tasks.
+
+Responsibilities:
+
+- Decompose goals.
+- Define task inputs.
+- Define task outputs.
+- Identify required capabilities.
+- Define dependencies.
 - Define verification conditions.
+- Define recovery considerations.
+- Revise plans when authorized changes are required.
 
-Generated code must be treated as untrusted until validated.
+Suggested operations:
 
-Where supported, use:
+- "createPlan()"
+- "validatePlan()"
+- "revisePlan()"
+- "getPlan()"
+- "defineTaskConditions()"
 
-- Sandboxed execution.
-- Restricted filesystem access.
-- Network restrictions.
+Input:
+
+- Mission goal.
+- Structured intent.
+- Constraints.
+- Available capability information.
+
+Output:
+
+- Versioned execution plan.
+- Task definitions.
+- Expected outputs.
+- Verification conditions.
+
+Boundary:
+
+- Must not execute tasks.
+- Must not bypass Dependency Manager.
+- Must not assume unavailable capabilities exist.
+
+5.7 Dependency Manager
+
+Primary responsibility: Validate and coordinate task dependencies.
+
+Responsibilities:
+
+- Build dependency graph.
+- Detect circular dependencies.
+- Determine valid execution order.
+- Identify independent tasks.
+- Identify blocked tasks.
+- Support dependency-aware parallel execution.
+- Propagate dependency failures.
+
+Suggested operations:
+
+- "buildDependencyGraph()"
+- "validateDependencies()"
+- "getExecutionOrder()"
+- "identifyParallelTasks()"
+- "getBlockedTasks()"
+- "propagateDependencyFailure()"
+
+Input:
+
+- Validated execution plan.
+
+Output:
+
+- Validated dependency graph.
+- Execution order.
+- Independent task groups.
+- Blocked task information.
+
+Boundary:
+
+- Must not execute tools.
+- Must not bypass authorization.
+- Must not start dependent tasks before prerequisites are satisfied.
+
+5.8 Tool Registry
+
+Primary responsibility: Maintain the authoritative tool catalogue.
+
+Responsibilities:
+
+- Register approved tools.
+- Validate tool definitions.
+- Maintain unique tool identifiers.
+- Store input and output schemas.
+- Store permission requirements.
+- Store risk classifications.
+- Store timeout policies.
+- Store retry policies.
+- Store availability.
+- Store adapter references.
+- Provide capability lookup.
+
+Suggested operations:
+
+- "registerTool()"
+- "getToolDefinition()"
+- "findCapabilities()"
+- "validateToolRegistration()"
+- "getToolAvailability()"
+- "disableTool()"
+
+Input:
+
+- Tool definition.
+- Capability requirements.
+
+Output:
+
+- Validated tool definition.
+- Capability matches.
+- Tool availability.
+
+Boundary:
+
+- Unknown tools must not be executed.
+- Registration does not automatically authorize execution.
+- Invalid tool definitions must be rejected.
+
+5.9 Tool Router
+
+Primary responsibility: Select and route tasks to registered capabilities.
+
+Responsibilities:
+
+- Match task requirements with registered tools.
+- Validate tool inputs.
+- Check availability.
+- Select suitable tools.
+- Produce routing decisions.
+- Handle routing failures.
+- Route execution requests through Security Manager.
+
+Suggested operations:
+
+- "findMatchingTools()"
+- "validateToolInput()"
+- "selectTool()"
+- "createRoutingDecision()"
+- "routeExecutionRequest()"
+- "revalidateRoutingDecision()"
+
+Input:
+
+- Task definition.
+- Tool Registry information.
+- Required capabilities.
+- Existing execution context.
+
+Output:
+
+- Routing decision.
+- Selected tool.
+- Validated parameters.
+- Permission requirements.
+
+Boundary:
+
+- Must use Tool Registry definitions.
+- Must not execute tools directly.
+- Must not bypass Security Manager.
+- Tool selection does not mean authorization.
+
+5.10 Security Manager
+
+Primary responsibility: Enforce security, permissions, risk evaluation, and authorization.
+
+Responsibilities:
+
+- Evaluate action risk.
+- Check required permissions.
+- Enforce least privilege.
+- Apply default-deny rules.
+- Request explicit approval when required.
+- Validate approval decisions.
+- Reject expired or revoked approvals.
+- Match approval to exact action and parameters.
+- Protect credentials.
+- Record security decisions.
+- Reject unauthorized execution requests.
+
+Suggested operations:
+
+- "evaluateRisk()"
+- "checkPermission()"
+- "requestApproval()"
+- "validateApproval()"
+- "authorizeExecution()"
+- "denyExecution()"
+- "revalidateAuthorization()"
+- "revokeAuthorization()"
+
+Input:
+
+- Routing decision.
+- Tool definition.
+- Exact action and target.
+- Required permission scopes.
+- Relevant approval record.
+
+Output:
+
+{
+  "authorization_status": "AUTHORIZED",
+  "authorization_id": "authorization_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "tool_id": "tool_unique_id",
+  "action_digest": "stable_action_digest",
+  "permission_scopes": [],
+  "expires_at": "ISO-8601 timestamp"
+}
+
+Boundary:
+
+- No module may bypass required authorization.
+- Approval for one action does not authorize another action.
+- Missing or invalid authorization must fail closed.
+- AI-generated decisions cannot replace security enforcement.
+
+5.11 Automation Engine
+
+Primary responsibility: Execute validated and authorized tasks.
+
+Responsibilities:
+
+- Execute authorized operations.
+- Coordinate approved tool adapters.
+- Track execution state.
+- Enforce timeouts.
+- Support safe cancellation.
+- Enforce idempotency.
+- Record execution events.
+- Return structured execution results.
+- Report execution failures.
+
+Suggested operations:
+
+- "executeTask()"
+- "getExecutionStatus()"
+- "cancelExecution()"
+- "getExecutionResult()"
+- "enforceExecutionLimits()"
+
+Input:
+
+- Validated routing decision.
+- Valid authorization.
+- Task context.
+- Execution parameters.
+
+Output:
+
+- Execution record.
+- Tool output.
+- Execution events.
+- Error details.
+- Evidence references.
+
+Boundary:
+
+- Must execute only authorized operations.
+- Must not invent tool capabilities.
+- Must not independently declare mission success.
+- Must not silently repeat non-idempotent operations.
+
+5.12 Observer
+
+Primary responsibility: Observe execution and collect evidence.
+
+Responsibilities:
+
+- Observe task execution.
+- Collect execution events.
+- Track relevant execution states.
+- Detect unexpected states.
+- Detect timeouts and failures.
+- Monitor tool responses.
+- Collect execution evidence.
+- Provide evidence to Verification Engine.
+
+Suggested operations:
+
+- "observeExecution()"
+- "collectExecutionEvents()"
+- "detectAnomaly()"
+- "getExecutionEvidence()"
+- "reportExecutionDeviation()"
+
+Input:
+
+- Execution identifier.
+- Execution events.
+- Expected state.
+- Available observation sources.
+
+Output:
+
+- Observation record.
+- Actual state.
+- Evidence references.
+- Detected anomalies.
+
+Boundary:
+
+- Must not silently modify protected resources.
+- Must not treat tool response as verified completion.
+- Must not replace Verification Engine's outcome decision.
+
+5.13 Verification Engine
+
+Primary responsibility: Verify actual outcomes against expected results.
+
+Responsibilities:
+
+- Compare expected and actual outcomes.
+- Verify task results.
+- Validate generated artifacts.
+- Validate supported application states.
+- Detect partial completion.
+- Detect missing evidence.
+- Produce structured verification reports.
+
+Suggested operations:
+
+- "verifyTaskResult()"
+- "verifyArtifact()"
+- "verifyExternalOutcome()"
+- "createVerificationReport()"
+- "identifyVerificationGap()"
+
+Input:
+
+- Expected outcomes.
+- Actual observed state.
+- Evidence references.
+- Verification conditions.
+
+Output:
+
+- Verification result.
+- Evidence references.
+- Explanation.
+- Verification status.
+
+Boundary:
+
+- Must not fabricate evidence.
+- Must not accept unsupported success claims.
+- Must not silently convert inconclusive verification into PASS.
+
+5.14 Recovery Manager
+
+Primary responsibility: Diagnose failures and coordinate safe recovery.
+
+Responsibilities:
+
+- Classify failures.
+- Determine failure impact.
+- Evaluate retry safety.
+- Identify repair eligibility.
+- Propose safe repair actions.
+- Coordinate recovery.
+- Preserve original errors.
+- Request updated authorization when needed.
+- Report recovery outcomes.
+
+Suggested operations:
+
+- "classifyFailure()"
+- "evaluateRetrySafety()"
+- "proposeRepair()"
+- "coordinateRecovery()"
+- "recordRecoveryAttempt()"
+- "completeRecovery()"
+
+Input:
+
+- Original error.
+- Execution history.
+- Verification result.
+- Retry policy.
+- Current system state.
+
+Output:
+
+- Recovery decision.
+- Retry proposal.
+- Repair proposal.
+- Recovery status.
+- Recovery evidence.
+
+Boundary:
+
+- Must not bypass Tool Router.
+- Must not bypass Security Manager.
+- Must not repeat unsafe operations.
+- Must not erase original failure information.
+
+Failure classification and self-repair are responsibilities of Recovery Manager, not additional canonical modules.
+
+5.15 Rollback Manager
+
+Primary responsibility: Restore supported previous states safely.
+
+Responsibilities:
+
+- Create checkpoints.
+- Validate checkpoint integrity.
+- Identify rollback eligibility.
+- Coordinate rollback.
+- Preserve existing data where possible.
+- Record rollback history.
+- Verify restored state.
+
+Suggested operations:
+
+- "createCheckpoint()"
+- "validateCheckpoint()"
+- "evaluateRollbackEligibility()"
+- "requestRollbackAuthorization()"
+- "rollbackOperation()"
+- "verifyRollback()"
+
+Input:
+
+- Target resource.
+- Checkpoint reference.
+- Original execution context.
+- Rollback reason.
+- Required permissions.
+
+Output:
+
+- Rollback record.
+- Restored state.
+- Verification result.
+- Evidence references.
+
+Boundary:
+
+- Rollback must pass applicable Security Manager authorization.
+- Rollback must not assume that restoration is always possible.
+- Rollback must not be reported successful without verification.
+- Original failure information must remain preserved.
+
+5.16 Workflow Memory
+
+Primary responsibility: Store and retrieve approved, verified workflow knowledge.
+
+Responsibilities:
+
+- Store eligible verified workflows.
+- Retrieve relevant workflow records.
+- Track provenance.
+- Track schema versions.
+- Support correction.
+- Support deletion.
+- Exclude secrets.
+- Exclude failed or unverified workflows.
+
+Suggested operations:
+
+- "validateWorkflowEligibility()"
+- "storeVerifiedWorkflow()"
+- "retrieveWorkflow()"
+- "updateWorkflowRecord()"
+- "deleteWorkflowRecord()"
+
+Input:
+
+- Verified mission result.
+- Approved workflow record.
+- Provenance.
+- Retention classification.
+
+Output:
+
+- Stored workflow reference.
+- Retrieved workflow records.
+- Validation result.
+
+Boundary:
+
+- Only eligible verified workflows may become reusable knowledge.
+- Memory must not override current user instructions.
+- Memory must not contain credentials.
+- Memory must not turn an unverified result into a verified one.
+
+5.17 Agent Coordinator
+
+Primary responsibility: Coordinate independent and parallel agent tasks.
+
+Responsibilities:
+
+- Assign independent tasks.
+- Define task scope.
+- Coordinate parallel execution.
+- Track agent status.
+- Aggregate agent results.
+- Detect conflicting outputs.
+- Validate combined results.
+
+Suggested operations:
+
+- "assignTask()"
+- "getAgentStatus()"
+- "collectAgentResults()"
+- "detectResultConflicts()"
+- "validateCombinedResults()"
+
+Input:
+
+- Validated execution plan.
+- Independent task group.
+- Task scopes.
+- Permission requirements.
 - Resource limits.
-- Execution timeouts.
-- Dependency checks.
-- Static analysis.
-- Security tests.
 
-Never execute arbitrary generated code with unrestricted privileges.
+Output:
 
-The system must preserve existing user data and use backups or checkpoints where appropriate.
+- Assignment records.
+- Agent results.
+- Combined result.
+- Conflict report.
+
+Boundary:
+
+- Parallel agents must follow shared security policy.
+- Agents must not receive permissions beyond their assigned scope.
+- Parallel work must respect dependencies.
+- Combined output must be validated before mission reporting.
+
+5.18 Reporting Engine
+
+Primary responsibility: Communicate actual mission progress and outcomes.
+
+Responsibilities:
+
+- Prepare Telugu and English reports.
+- Explain completed work.
+- Report partial completion.
+- Explain failures.
+- Present verification evidence.
+- Explain unavailable capabilities.
+- Provide accurate progress updates.
+
+Suggested operations:
+
+- "createProgressReport()"
+- "createMissionReport()"
+- "formatErrorExplanation()"
+- "createVerificationSummary()"
+
+Input:
+
+- Mission result.
+- Task results.
+- Verification evidence.
+- Recovery summary.
+- Language preference.
+
+Output:
+
+- User-facing report.
+- Progress summary.
+- Error explanation.
+- Evidence references.
+
+Boundary:
+
+- Must not convert an unverified result into a success claim.
+- Must not hide important failures.
+- Must not report simulated work as real execution.
 
 ---
 
-11. FILE AND DATA PROTECTION
+6. CANONICAL STATUS CONTRACTS
 
-Before modifying important files:
+Status namespaces must remain separate.
 
-1. Identify the target.
-2. Inspect existing state.
-3. Determine whether the file already exists.
-4. Identify affected resources.
-5. Create a backup or checkpoint where appropriate.
-6. Validate the intended change.
-7. Obtain required authorization.
-8. Apply the change.
-9. Verify the resulting state.
+6.1 Mission and Task Statuses
 
-Deletion and overwriting must have explicit authorization according to risk policy.
+Allowed lifecycle values:
 
-If a backup or restoration mechanism is unavailable, communicate that limitation before proceeding with risky changes.
+- "CREATED"
+- "UNDERSTANDING"
+- "NEEDS_CLARIFICATION"
+- "PLANNED"
+- "AWAITING_APPROVAL"
+- "AUTHORIZED"
+- "EXECUTING"
+- "VERIFYING"
+- "RECOVERING"
+- "SUCCEEDED"
+- "PARTIALLY_SUCCEEDED"
+- "FAILED"
+- "CANCELLED"
+- "ROLLED_BACK"
 
-Never claim data restoration succeeded without verification.
+These values must be used according to the applicable mission or task lifecycle rules.
+
+Mission Commander owns mission status.
+
+Task lifecycle updates must follow the ownership rules defined in File 02.
+
+6.2 Clarification State Namespace
+
+Allowed values:
+
+- "READY"
+- "NEEDS_CLARIFICATION"
+- "INVALID_INPUT"
+
+These values belong only to Clarification Engine's result.
+
+They must not be treated as mission or task lifecycle statuses.
+
+6.3 Verification Status Namespace
+
+Allowed values:
+
+- "PENDING"
+- "PASSED"
+- "FAILED"
+- "INCONCLUSIVE"
+- "NOT_APPLICABLE"
+
+Verification Engine owns the verification outcome.
+
+6.4 Tool Availability Status Namespace
+
+Allowed values:
+
+- "AVAILABLE"
+- "UNAVAILABLE"
+- "DISABLED"
+- "DEGRADED"
+- "UNKNOWN"
+
+Tool Registry owns authoritative tool availability records.
+
+6.5 Approval Status Namespace
+
+Allowed values:
+
+- "NOT_REQUIRED"
+- "PENDING"
+- "APPROVED"
+- "DENIED"
+- "EXPIRED"
+- "REVOKED"
+
+Security Manager owns authorization decisions.
+
+6.6 Execution Status Namespace
+
+Allowed values:
+
+- "NOT_STARTED"
+- "QUEUED"
+- "RUNNING"
+- "COMPLETED"
+- "FAILED"
+- "TIMED_OUT"
+- "CANCELLED"
+- "UNKNOWN"
+
+Automation Engine owns execution state.
+
+6.7 Recovery Status Namespace
+
+Allowed values:
+
+- "NOT_REQUIRED"
+- "PENDING"
+- "ANALYZING"
+- "RETRY_PROPOSED"
+- "REPAIR_PROPOSED"
+- "RECOVERING"
+- "RECOVERED"
+- "FAILED"
+- "BLOCKED"
+
+Recovery Manager owns recovery state.
+
+6.8 Rollback Status Namespace
+
+Allowed values:
+
+- "NOT_REQUIRED"
+- "PENDING"
+- "AWAITING_AUTHORIZATION"
+- "AUTHORIZED"
+- "IN_PROGRESS"
+- "COMPLETED"
+- "FAILED"
+- "VERIFICATION_PENDING"
+- "VERIFIED"
+
+Rollback Manager owns rollback state.
+
+6.9 Status Transition Rules
+
+1. All status values must be validated.
+2. Invalid transitions must be rejected.
+3. Only the authoritative owner may update its state.
+4. "SUCCEEDED" requires applicable verification.
+5. "PARTIALLY_SUCCEEDED" must identify incomplete tasks.
+6. "FAILED" must preserve error information.
+7. "CANCELLED" must accurately represent cancellation.
+8. "ROLLED_BACK" requires verified restoration.
+9. Verification failure must not be converted into success.
+10. A tool's availability must not be confused with its authorization status.
 
 ---
 
-12. ANDROID PERMISSION AND PRIVACY MODEL
+7. ERROR CONTRACT AND PROPAGATION
 
-Android permissions must follow platform rules.
+7.1 Standard Error Categories
 
-JARVIS must separate:
+- "VALIDATION"
+- "CLARIFICATION"
+- "PLANNING"
+- "DEPENDENCY"
+- "REGISTRY"
+- "ROUTING"
+- "AUTHORIZATION"
+- "EXECUTION"
+- "TIMEOUT"
+- "CANCELLATION"
+- "VERIFICATION"
+- "RECOVERY"
+- "ROLLBACK"
+- "PERSISTENCE"
+- "INTEGRATION"
+- "SECURITY"
+- "INTERNAL"
 
-- Microphone permission.
-- Notification permission.
-- Accessibility permission.
-- Screen capture permission.
-- Background execution permission.
-- Application interaction capabilities.
-- Device-control capabilities.
+7.2 Error Rules
+
+1. Preserve the original error.
+2. Include the responsible module.
+3. Preserve mission, task, and correlation identifiers where applicable.
+4. Do not expose secrets.
+5. Do not silently convert failure into success.
+6. Retry only when retry safety is established.
+7. Record recovery failures separately from the original failure.
+8. Distinguish operation failure from verification failure.
+9. Distinguish unavailable tools from unauthorized tools.
+10. Propagate errors to the responsible coordinating module.
+
+7.3 Error Propagation Flow
+
+Module Failure
+      |
+      v
+Structured Error
+      |
+      v
+Mission Commander or Responsible Coordinator
+      |
+      v
+Recovery Manager
+      |
+      +----> Safe Retry Proposal
+      |
+      +----> Repair Proposal
+      |
+      +----> Rollback Proposal
+      |
+      +----> Final Failure Report
+
+This flow does not authorize automatic execution.
+
+Every proposed retry or repair must pass the normal routing and authorization requirements.
+
+---
+
+8. SECURITY AND APPROVAL CONTRACTS
+
+8.1 Permission Request
+
+{
+  "permission_request_id": "permission_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "tool_id": "tool_unique_id",
+  "action": "ACTION_NAME",
+  "target": "TARGET_REFERENCE",
+  "requested_scopes": [],
+  "risk_level": "HIGH",
+  "action_digest": "stable_action_digest",
+  "created_at": "ISO-8601 timestamp"
+}
+
+8.2 Approval Record
+
+{
+  "approval_id": "approval_unique_id",
+  "permission_request_id": "permission_unique_id",
+  "action_digest": "stable_action_digest",
+  "status": "APPROVED",
+  "approved_by": "authorized_user",
+  "approved_at": "ISO-8601 timestamp",
+  "expires_at": "ISO-8601 timestamp"
+}
+
+8.3 Authorization Record
+
+{
+  "authorization_id": "authorization_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "tool_id": "tool_unique_id",
+  "action_digest": "stable_action_digest",
+  "permission_scopes": [],
+  "authorization_status": "AUTHORIZED",
+  "issued_at": "ISO-8601 timestamp",
+  "expires_at": "ISO-8601 timestamp"
+}
+
+8.4 Authorization Rules
+
+- Authorization must be associated with the exact action, target, and relevant parameters.
+- Approval must not be reused for unrelated operations.
+- Expired or revoked authorization must be rejected.
+- Changed action parameters require applicable reauthorization.
+- Missing authorization must fail closed.
+- Authorization must be checked before execution.
+- Authorization must be revalidated before retries where required.
+- Rollback must receive its own applicable authorization.
+- Parallel agents must receive only their assigned permission scopes.
+
+---
+
+9. EVIDENCE AND VERIFICATION CONTRACTS
+
+9.1 Evidence Record
+
+{
+  "evidence_id": "evidence_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "source_module": "Observer",
+  "source_type": "TEST_RESULT",
+  "source_ref": "evidence_source_reference",
+  "description": "Evidence description",
+  "collected_at": "ISO-8601 timestamp",
+  "integrity_metadata": {}
+}
+
+9.2 Evidence Types
+
+- "FILE_STATE"
+- "TEST_RESULT"
+- "BUILD_RESULT"
+- "TOOL_RESPONSE"
+- "SCREEN_STATE"
+- "API_RESPONSE"
+- "USER_CONFIRMATION"
+- "ROLLBACK_RESULT"
+- "EXECUTION_LOG"
+- "SYSTEM_STATE"
+
+9.3 Verification Rules
+
+1. Evidence must identify its source.
+2. Evidence must be linked to the correct mission and task.
+3. Evidence must not be fabricated.
+4. Tool response alone is not proof of a real-world outcome when independent verification is required.
+5. Missing evidence must be reported.
+6. Inconclusive verification must remain inconclusive.
+7. Verification results must be traceable.
+8. Mission success must depend on applicable task verification.
+
+9.4 Mission-Level Verification
+
+Task-level verification does not automatically establish mission success.
+
+Mission Commander must evaluate:
+
+- Required task completion.
+- Task verification outcomes.
+- Failed and blocked tasks.
+- Partial completion.
+- Recovery outcomes.
+- Rollback outcomes.
+- Mission acceptance conditions.
+
+---
+
+10. EVENT CONTRACT
+
+Modules must publish structured events for important lifecycle changes.
+
+10.1 Event Structure
+
+{
+  "event_id": "event_unique_id",
+  "event_type": "TASK_STARTED",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "correlation_id": "correlation_unique_id",
+  "source_module": "Automation Engine",
+  "timestamp": "ISO-8601 timestamp",
+  "schema_version": "2.0.0",
+  "payload": {}
+}
+
+10.2 Standard Event Types
+
+- "INPUT_RECEIVED"
+- "LANGUAGE_DETECTED"
+- "CLARIFICATION_REQUIRED"
+- "CLARIFICATION_COMPLETED"
+- "INTENT_ANALYZED"
+- "MISSION_CREATED"
+- "MISSION_PLANNED"
+- "TASK_CREATED"
+- "DEPENDENCY_VALIDATED"
+- "TOOL_SELECTED"
+- "APPROVAL_REQUESTED"
+- "APPROVAL_GRANTED"
+- "APPROVAL_DENIED"
+- "EXECUTION_STARTED"
+- "EXECUTION_PROGRESS"
+- "EXECUTION_COMPLETED"
+- "EXECUTION_FAILED"
+- "OBSERVATION_COLLECTED"
+- "VERIFICATION_STARTED"
+- "VERIFICATION_PASSED"
+- "VERIFICATION_FAILED"
+- "RECOVERY_STARTED"
+- "RECOVERY_COMPLETED"
+- "ROLLBACK_STARTED"
+- "ROLLBACK_COMPLETED"
+- "WORKFLOW_STORED"
+- "AGENT_TASK_ASSIGNED"
+- "AGENT_RESULT_RECEIVED"
+- "MISSION_COMPLETED"
+- "MISSION_FAILED"
+- "MISSION_CANCELLED"
+
+10.3 Event Rules
+
+- Events must have unique identifiers.
+- Correlation identifiers must be preserved.
+- Consumers must tolerate duplicate delivery where applicable.
+- Event ordering must not be assumed unless guaranteed by the transport.
+- Sensitive information must be redacted.
+- Event publication failures must be handled through documented reliability policies.
+- Event consumption must not independently grant authorization.
+
+---
+
+11. RETRY AND IDEMPOTENCY CONTRACT
+
+Every executable operation must declare its retry characteristics.
+
+11.1 Retry Policy
+
+{
+  "operation_id": "operation_unique_id",
+  "idempotency_key": "stable_unique_key",
+  "retry_policy": {
+    "max_attempts": 3,
+    "retry_on": [
+      "TEMPORARY_UNAVAILABLE",
+      "SAFE_TIMEOUT"
+    ],
+    "backoff_strategy": "EXPONENTIAL"
+  },
+  "operation_is_idempotent": true
+}
+
+11.2 Retry Rules
+
+1. Retry policy must be defined per operation.
+2. Non-idempotent operations must not be blindly retried.
+3. A timeout does not prove that an operation did not happen.
+4. Actual state must be checked before retrying uncertain operations.
+5. Every attempt must be recorded.
+6. Retry limits must be enforced.
+7. Changed parameters require applicable revalidation.
+8. Security Manager must re-evaluate authorization when relevant conditions change.
+9. Tool Router must validate the selected tool again.
+10. Recovery Manager must preserve the original error.
+
+11.3 Canonical Retry Flow
+
+Execution Failure
+       |
+       v
+Observer Collects Evidence
+       |
+       v
+Verification Engine Evaluates Outcome
+       |
+       v
+Recovery Manager Classifies Failure
+       |
+       v
+Evaluate Retry Safety
+       |
+       v
+Tool Router
+       |
+       v
+Security Manager
+       |
+       v
+Automation Engine
+       |
+       v
+Observer
+       |
+       v
+Verification Engine
+
+Retry must not bypass Tool Registry, Tool Router, or Security Manager.
+
+---
+
+12. PARALLEL EXECUTION CONTRACT
+
+12.1 Parallel Assignment
+
+{
+  "assignment_id": "assignment_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "agent_id": "agent_unique_id",
+  "scope": {},
+  "input_refs": [],
+  "expected_outputs": [],
+  "resource_limits": {},
+  "permission_scopes": [],
+  "completion_conditions": []
+}
+
+12.2 Parallel Execution Rules
+
+- Every assignment must have a unique identifier.
+- Only independent tasks may run in parallel.
+- Dependency order must be respected.
+- Every agent must receive a defined scope.
+- Every agent must follow shared security policies.
+- Shared resource modifications must be coordinated.
+- Conflicting outputs must be detected.
+- Duplicate execution must be controlled.
+- Partial agent success must not become mission success.
+- Combined results must be validated.
+
+12.3 Parallel Execution Flow
+
+Mission Commander
+       |
+       v
+Task Planner
+       |
+       v
+Dependency Manager
+       |
+       v
+Agent Coordinator
+       |
+       +-------------------+
+       |         |         |
+       v         v         v
+    Agent A   Agent B   Agent C
+       |         |         |
+       v         v         v
+   Tool Router / Security Manager
+       |         |         |
+       v         v         v
+   Automation Engine and Observer
+       |         |         |
+       +---------+---------+
+                 |
+                 v
+          Verification Engine
+                 |
+                 v
+          Agent Coordinator
+                 |
+                 v
+          Mission Commander
+
+Each executable agent task must use the registered tool, routing, security, execution, observation, and verification contracts.
+
+---
+
+13. RECOVERY AND ROLLBACK CONTRACTS
+
+13.1 Recovery Request
+
+{
+  "recovery_id": "recovery_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "original_error_ref": "error_reference",
+  "execution_history_refs": [],
+  "verification_ref": "verification_reference",
+  "requested_strategy": "SAFE_RETRY",
+  "created_at": "ISO-8601 timestamp"
+}
+
+13.2 Recovery Rules
+
+- Preserve original errors.
+- Classify failure before choosing a strategy.
+- Determine whether retry is safe.
+- Identify whether the operation may already have succeeded.
+- Propose repair only when supported.
+- Revalidate changed parameters.
+- Re-enter normal Tool Router and Security Manager checks.
+- Verify the outcome after recovery.
+
+13.3 Rollback Request
+
+{
+  "rollback_id": "rollback_unique_id",
+  "mission_id": "mission_unique_id",
+  "task_id": "task_unique_id",
+  "target_resource": "resource_reference",
+  "checkpoint_ref": "checkpoint_reference",
+  "reason": "Rollback reason",
+  "required_permissions": [],
+  "created_at": "ISO-8601 timestamp"
+}
+
+13.4 Canonical Rollback Flow
+
+Recovery Manager
+       |
+       v
+Rollback Manager
+       |
+       v
+Validate Checkpoint
+       |
+       v
+Tool Router
+       |
+       v
+Security Manager
+       |
+       v
+Authorized Rollback Operation
+       |
+       v
+Automation Engine
+       |
+       v
+Observer
+       |
+       v
+Verification Engine
+       |
+       v
+Rollback Result
+       |
+       v
+Mission Commander
 
 Rules:
 
-1. Explain why each permission is needed.
-2. Request only permissions required for the requested capability.
-3. Respect Android permission denial.
-4. Respect user revocation.
-5. Stop operations that depend on revoked permissions.
-6. Do not secretly capture or transmit screen content.
-7. Do not claim unrestricted system control.
-8. Respect background execution and battery restrictions.
-9. Protect captured screen content and sensitive UI information.
-10. Provide clear status when a capability is unavailable.
-
-Wake-word and background listening must respect user consent, platform restrictions, and privacy requirements.
+- Rollback must not bypass authorization.
+- A checkpoint must be validated.
+- Unsupported restoration must be reported.
+- Existing data must be protected.
+- Restored state must be independently verified where applicable.
+- Failed rollback must remain a failure.
+- Rollback success must not be claimed without evidence.
 
 ---
 
-13. PRIVACY AND DATA RETENTION
+14. PERSISTENCE AND WORKFLOW MEMORY CONTRACT
 
-JARVIS must collect and retain only the information needed for its functions.
+14.1 Persistent Record Structure
 
-Separate:
+{
+  "record_id": "record_unique_id",
+  "record_type": "VERIFIED_WORKFLOW",
+  "schema_version": "2.0.0",
+  "mission_id": "mission_unique_id",
+  "provenance": {},
+  "created_at": "ISO-8601 timestamp",
+  "updated_at": "ISO-8601 timestamp",
+  "retention_classification": "STANDARD",
+  "data": {}
+}
+
+14.2 Record Categories
 
 - Temporary conversation context.
-- Mission execution data.
-- Execution logs.
+- Mission records.
+- Task records.
+- Execution history.
+- Verification evidence.
 - Security audit records.
-- Reusable workflow memory.
-- Credentials and authentication data.
+- Recovery records.
+- Rollback records.
+- Reusable workflow records.
 
-Rules:
+14.3 Memory Rules
 
+- Do not store passwords or API keys.
 - Do not store unnecessary personal information.
-- Do not store passwords or API keys in workflow memory.
+- Do not store unverified workflows as successful.
+- Preserve provenance.
+- Validate records when loading.
+- Respect current user instructions.
+- Support correction and deletion according to policy.
+- Apply documented retention rules.
 - Restrict access to sensitive records.
-- Redact sensitive information from logs.
-- Apply documented retention policies.
-- Support appropriate correction and deletion.
-- Do not use sensitive information for unrelated purposes.
-- Protect exported reports and backups.
+
+14.4 Workflow Eligibility
+
+A workflow may become reusable knowledge only when:
+
+1. The relevant mission or task has completed successfully.
+2. Required verification has passed.
+3. Applicable security and permission conditions are satisfied.
+4. The record contains no prohibited secrets.
+5. Provenance is available.
+6. Applicable retention requirements are satisfied.
 
 ---
 
-14. SECURITY AUDIT LOGGING
+15. CANONICAL MODULE INTEGRATION MAP
 
-Record important security events:
+15.1 Normal Mission Flow
 
-- Permission requested.
-- Permission granted.
-- Permission denied.
-- Approval requested.
-- Approval granted.
-- Approval rejected.
-- Approval expired.
-- Authorization revoked.
-- Risk classification completed.
-- Restricted operation blocked.
-- Tool execution authorized.
-- Security validation failed.
-- Credential access failure.
-- Suspicious input detected.
+User
+ |
+ v
+Input Interface
+ |
+ v
+Language Processor
+ |
+ v
+Clarification Engine
+ |
+ +----> Needs Clarification ----> User
+ |
+ v
+AI Brain
+ |
+ +----> Missing Critical Information
+ |                |
+ |                v
+ |        Clarification Engine
+ |
+ v
+Mission Commander
+ |
+ v
+Task Planner
+ |
+ v
+Dependency Manager
+ |
+ v
+Tool Router <------ Tool Registry
+ |
+ v
+Security Manager
+ |
+ v
+Automation Engine
+ |
+ v
+Observer
+ |
+ v
+Verification Engine
+ |
+ v
+Mission Commander
+ |
+ +----> Workflow Memory
+ |
+ v
+Reporting Engine
+ |
+ v
+User
 
-Audit events should contain:
+15.2 Recovery Flow
 
-- Event identifier.
-- Mission identifier where applicable.
-- Task identifier where applicable.
-- Source module.
-- Action.
-- Decision.
-- Reason.
-- Timestamp.
-- Correlation identifier.
+Execution or Verification Failure
+              |
+              v
+          Observer
+              |
+              v
+      Verification Engine
+              |
+              v
+       Recovery Manager
+              |
+              v
+       Recovery Decision
+              |
+       +------+------+
+       |             |
+       v             v
+   Safe Retry     Rollback
+       |             |
+       v             v
+   Tool Router   Rollback Manager
+       |             |
+       v             v
+ Security Manager  Tool Router
+       |             |
+       v             v
+ Automation Engine Security Manager
+       |             |
+       v             v
+    Observer     Automation Engine
+       |             |
+       v             v
+ Verification    Observer
+ Engine             |
+       |             v
+       +------> Verification Engine
+                      |
+                      v
+                Mission Commander
 
-Never record raw credentials or unnecessary sensitive content.
+15.3 Parallel Flow
 
-Audit records must be protected from unauthorized modification.
+Parallel task execution must be coordinated by Agent Coordinator and must use the same security and execution contracts as normal tasks.
+
+15.4 Integration Rules
+
+- Module contracts must be transport-independent.
+- Each module must use the correct authoritative owner.
+- No direct execution may bypass Tool Router or Security Manager.
+- Every task result must retain its identifiers.
+- Verification must use actual evidence.
+- Recovery and rollback must preserve authorization requirements.
+- Reporting must use authoritative mission results.
+- Workflow Memory must only accept eligible verified information.
 
 ---
 
-15. SECURITY FAILURE HANDLING
+16. CONTRACT COMPATIBILITY AND EVOLUTION
 
-Security failures must stop the affected operation.
+16.1 Backward-Compatible Changes
 
 Examples:
 
-- Missing permission: reject execution.
-- Invalid approval: reject execution.
-- Expired approval: reject execution.
-- Unknown tool: reject execution.
-- Invalid target: reject execution.
-- Untrusted instruction attempting privilege escalation: block the instruction.
-- Credential exposure: stop affected operation and trigger incident handling.
-- Unsupported Android capability: report unavailable capability.
+- Adding a documented optional field.
+- Adding a new non-breaking operation.
+- Adding a new event type with defined consumer behavior.
+- Adding optional metadata.
 
-Security failures must return structured error information.
+16.2 Potentially Breaking Changes
 
-Do not automatically retry a security-denied operation without a new valid authorization decision.
+Examples:
 
-Preserve the original failure and relevant audit evidence.
+- Renaming a required field.
+- Changing a field type.
+- Removing a required field.
+- Changing status meaning.
+- Changing authorization requirements.
+- Changing response semantics.
+- Changing module ownership.
+- Changing execution or recovery flow.
 
----
+16.3 Required Change Process
 
-16. SECURITY TESTING REQUIREMENTS
+Breaking changes require:
 
-Security tests must cover:
+1. Impact analysis.
+2. Architecture review.
+3. Version update.
+4. Producer updates.
+5. Consumer updates.
+6. Contract tests.
+7. Integration tests.
+8. Regression tests.
+9. Related document updates.
 
-1. Unauthorized operation rejection.
-2. Missing permission rejection.
-3. Expired approval rejection.
-4. Revoked approval rejection.
-5. Approval parameter mismatch.
-6. Tool registration validation.
-7. Unknown tool rejection.
-8. Invalid input rejection.
-9. Prompt injection resistance.
-10. Secret redaction.
-11. Credential access boundaries.
-12. File overwrite protection.
-13. Deletion authorization.
-14. Sandboxed code execution.
-15. Network restriction enforcement.
-16. Android permission denial.
-17. Permission revocation.
-18. Sensitive log protection.
-19. Retry behavior after security denial.
-20. Audit event integrity.
+No module may silently introduce incompatible contract changes.
 
-Security tests must include both successful authorized cases and rejected unauthorized cases.
+16.4 Compatibility Rules
+
+- Producers must provide documented contract versions.
+- Consumers must validate supported versions.
+- Unsupported versions must return structured errors.
+- Compatibility adapters must not weaken security.
+- Deprecated fields must have documented migration rules.
 
 ---
 
-17. SECURITY ACCEPTANCE GATES
+17. REQUIRED CONTRACT TESTS
 
-A security-sensitive module must not be accepted until:
+Every public module interface must have tests covering:
 
-- Its permission scopes are documented.
-- Its risk classification is defined.
-- Its authorization checks are implemented.
-- Its failure behavior is documented.
-- Its secret-handling rules are validated.
-- Its security tests pass.
-- Its integration paths are tested.
-- Its audit events are verified.
+1. Valid request acceptance.
+2. Missing required fields.
+3. Invalid field types.
+4. Unsupported contract versions.
+5. Invalid status values.
+6. Unknown identifiers.
+7. Malformed payloads.
+8. Structured error responses.
+9. Correlation identifier preservation.
+10. Permission denial.
+11. Authorization mismatch.
+12. Timeout handling.
+13. Cancellation handling.
+14. Duplicate request handling.
+15. Idempotency enforcement.
+16. Version compatibility.
+17. Producer-consumer compatibility.
+18. Evidence reference validation.
+19. Invalid state transition rejection.
+20. Sensitive information redaction.
 
-A green unit-test result alone is insufficient.
+17.1 Required Integration Scenarios
 
-The complete execution path must be checked for authorization bypasses.
+- Input Interface to Language Processor.
+- Language Processor to Clarification Engine.
+- Clarification Engine to AI Brain.
+- AI Brain to Mission Commander.
+- Mission Commander to Task Planner.
+- Task Planner to Dependency Manager.
+- Dependency Manager to Tool Router.
+- Tool Registry to Tool Router.
+- Tool Router to Security Manager.
+- Security Manager to Automation Engine.
+- Automation Engine to Observer.
+- Observer to Verification Engine.
+- Verification failure to Recovery Manager.
+- Recovery Manager to Tool Router.
+- Recovery Manager to Rollback Manager.
+- Rollback Manager through Security Manager to execution.
+- Agent Coordinator to parallel tasks and result aggregation.
+- Verified mission result to Workflow Memory.
+- Mission Commander to Reporting Engine.
+
+17.2 End-to-End Acceptance
+
+The complete system must demonstrate:
+
+- Clear user goal execution.
+- Missing-information clarification.
+- Ambiguous request handling.
+- Tool unavailability.
+- Permission denial.
+- Approval expiry.
+- Execution timeout.
+- Safe retry.
+- Unsafe retry prevention.
+- Verification failure.
+- Recovery success.
+- Recovery failure.
+- Authorized rollback.
+- Rollback verification.
+- Parallel task coordination.
+- Partial mission completion.
+- Final Telugu reporting.
+
+A group of passing isolated unit tests is not sufficient.
 
 ---
 
-18. CODING AGENT SECURITY RULES
+18. CODING AGENT IMPLEMENTATION RULES
 
-Any Coding Agent working on JARVIS must:
+Any Coding Agent implementing JARVIS must:
 
-1. Read all preceding architecture documents.
-2. Inspect existing files before editing.
-3. Preserve existing user work.
-4. Never expose or commit secrets.
-5. Never disable security checks to obtain passing tests.
-6. Never bypass permission enforcement.
-7. Never introduce unrestricted code execution.
-8. Add tests for new security behavior.
-9. Run relevant tests and integration checks.
-10. Report actual evidence.
-11. Document known security limitations.
-12. Request clarification when a required security decision is missing.
-13. Avoid unrelated changes.
-14. Never claim a security control is implemented without evidence.
+1. Read all architecture documents.
+2. Inspect existing repository files before editing.
+3. Identify existing interfaces and shared data models.
+4. Preserve existing working functionality.
+5. Avoid duplicate contract definitions.
+6. Reuse shared types where appropriate.
+7. Avoid circular dependencies.
+8. Validate public inputs and outputs.
+9. Preserve identifiers across module boundaries.
+10. Keep Security Manager enforcement centralized.
+11. Never bypass permission checks.
+12. Implement retry and idempotency rules.
+13. Implement recovery and rollback through documented flows.
+14. Add contract tests.
+15. Add integration tests.
+16. Add failure-path tests.
+17. Test parallel execution.
+18. Test actual verification behavior.
+19. Avoid unrelated changes.
+20. Never expose credentials.
+21. Report actual test evidence.
+22. Document missing requirements and limitations.
+23. Request clarification when a required architectural decision is unresolved.
+24. Never claim a feature is implemented merely because its interface is documented.
+
+This document defines expected contracts and architecture behavior.
+
+It does not prove that the modules or interfaces have already been implemented.
 
 ---
 
-19. ACCEPTANCE CRITERIA
+19. CROSS-DOCUMENT CONSISTENCY RULES
 
-This document is accepted as an architecture specification when:
+This document must remain consistent with the other architecture documents.
 
-- Core security principles are defined.
-- Permission categories are documented.
-- Risk levels are defined.
-- Permission decisions are structured.
-- Approval workflow is documented.
-- Credential protection rules are defined.
-- Prompt injection protections are documented.
-- Tool and code execution boundaries are defined.
-- File protection requirements are documented.
-- Android permission requirements are documented.
-- Privacy and retention rules are defined.
-- Audit logging requirements are documented.
-- Security failure handling is specified.
-- Security testing requirements are defined.
-- Coding Agent security rules are documented.
+19.1 File 01 — Master Vision
 
+Must match:
+
+- The 18 canonical modules.
+- The overall mission lifecycle.
+- Normal execution flow.
+- Retry and recovery flow.
+- Rollback flow.
+- Parallel execution flow.
+- Verification ownership.
+- Workflow Memory eligibility.
+- Telugu-first reporting goals.
+
+19.2 File 02 — System Boundaries and Decisions
+
+Must match:
+
+- Module responsibilities.
+- Module boundaries.
+- State ownership.
+- Dependency rules.
+- Security boundaries.
+- Execution boundaries.
+- Recovery and rollback responsibilities.
+- Parallel execution rules.
+- Status namespaces.
+
+19.3 File 04 — Security Principles and Permission Model
+
+Must match:
+
+- Authorization requirements.
+- Permission scopes.
+- Approval validation.
+- Default-deny behavior.
+- Tool execution restrictions.
+- Retry authorization.
+- Rollback authorization.
+- Parallel agent permission isolation.
+- Audit evidence requirements.
+
+19.4 File 05 — Testing and Quality Strategy
+
+Must validate:
+
+- Every public interface.
+- Every canonical module.
+- Contract compatibility.
+- Normal execution flow.
+- Retry and recovery flow.
+- Rollback flow.
+- Parallel execution.
+- Security enforcement.
+- End-to-end mission completion.
+- Actual verification evidence.
+
+No related document may introduce additional canonical modules without an approved architecture change.
+
+---
+
+20. ACCEPTANCE CRITERIA
+
+This document is accepted as a complete architecture specification when:
+
+- The common request envelope is defined.
+- The common response envelope is defined.
+- Operation status is separated from lifecycle statuses.
+- Shared data models are defined.
+- All 18 canonical modules have documented responsibilities.
+- All 18 modules have documented public operations.
+- Module boundaries are clear.
+- State ownership is explicit.
+- Input and output expectations are defined.
+- Clarification and intent reasoning are connected correctly.
+- Mission and task lifecycle contracts are consistent.
+- Tool Registry and Tool Router responsibilities are defined.
+- Security authorization contracts are defined.
+- Execution and observation contracts are defined.
+- Verification and evidence contracts are defined.
+- Error propagation is defined.
+- Retry and idempotency contracts are defined.
+- Recovery responsibilities are assigned to Recovery Manager.
+- Rollback authorization and verification are defined.
+- Parallel execution contracts are defined.
+- Workflow Memory eligibility is defined.
+- Event contracts are defined.
+- Contract versioning is defined.
+- Integration scenarios are documented.
+- Contract test requirements are documented.
+- Cross-document consistency requirements are defined.
+
+21. DOCUMENT STATUS
+
+Document ID: JARVIS-ARCH-003
+Document Version: 2.0.0
 Document Status: Architecture specification drafted.
 Implementation Status: Not yet verified.
-Next Planned Document: "ocs/05-TESTING-AND-QUALITY-STRATEGY.md"
+
+This document establishes the expected module interfaces and data contracts for the JARVIS architecture.
+
+It does not establish that any implementation, integration, or runtime test has already passed.
+
+Next Planned Document:
+
+"ocs/04-SECURITY-PRINCIPLES-AND-PERMISSION-MODEL.md"
