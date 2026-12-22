@@ -4,7 +4,7 @@ Project: JARVIS Mobile AI Assistant
 Repository: "jarvisaiassistantmobile-cyber/Automation-"
 Primary Branch: "main"
 Document: System Boundaries and Architectural Decisions
-Version: 2.0.0
+Version: 2.1.0
 Status: Architecture Specification — Updated Draft
 Depends On: "01-JARVIS-MASTER-VISION.md"
 Next Document: "03-MODULE-INTERFACES-AND-DATA-CONTRACTS.md"
@@ -110,6 +110,8 @@ JARVIS follows a coordinated execution architecture.
 
 3.1 Canonical Execution Flow
 
+The primary mission execution flow is:
+
 USER INPUT
 ↓
 
@@ -149,9 +151,67 @@ USER INPUT
     ↓
 16. WORKFLOW MEMORY — WHEN ELIGIBLE
     ↓
-18. REPORTING ENGINE
+17. REPORTING ENGINE
 
-Parallel coordination: Module 17, Agent Coordinator, coordinates eligible independent tasks across the planning and execution lifecycle.
+Parallel Execution Branch — Module 17: Agent Coordinator
+
+The Agent Coordinator operates as a coordinated parallel-work branch connected to the planning and execution lifecycle.
+
+DEPENDENCY MANAGER
+↓
+17. AGENT COORDINATOR
+↓
+IDENTIFY ELIGIBLE INDEPENDENT TASKS
+↓
+ASSIGN SCOPED TASKS TO APPROVED AGENTS
+↓
+COORDINATE PARALLEL TASK EXECUTION
+
+Each parallel task must use the same canonical execution boundaries:
+
+- Tool Registry — identify registered and available capabilities.
+- Tool Router — select and route the registered tool request.
+- Security Manager — validate permissions, risk, and required approval for that specific operation.
+- Automation Engine — execute only authorized operations.
+- Observer — collect execution events and evidence.
+- Verification Engine — verify the actual outcome of each required task.
+
+Parallel task execution must not create a separate execution path that bypasses the common security and verification architecture.
+
+After execution:
+
+PARALLEL TASK RESULTS
+↓
+AGENT COORDINATOR
+↓
+AGGREGATE AGENT RESULTS
+↓
+CHECK MISSING, FAILED, OR CONFLICTING RESULTS
+↓
+MISSION COMMANDER
+↓
+VERIFICATION ENGINE — VERIFY REQUIRED MISSION OUTCOMES
+↓
+SUCCESS / RECOVERY DECISION
+
+Parallel Execution Rules
+
+1. Dependency Manager identifies tasks that can safely execute independently.
+2. Agent Coordinator coordinates only eligible tasks.
+3. Each agent receives a clearly scoped responsibility and task context.
+4. Each task retains its own task identifier and appropriate correlation information.
+5. Every tool request must use registered Tool Registry capabilities.
+6. Every restricted operation must pass through Security Manager.
+7. Required approvals must be valid for the exact operation and relevant parameters.
+8. Agents must not inherit broader permissions merely because they belong to the same mission.
+9. Shared resources must be protected against conflicting concurrent changes.
+10. Agent Coordinator aggregates actual task results without converting failures into success.
+11. Missing, failed, incomplete, or conflicting agent results must remain visible.
+12. Mission Commander must not declare mission success while required results remain unresolved.
+13. Verification Engine must verify required outcomes before successful completion.
+14. Recovery and rollback must follow the same authorization and evidence requirements as normal execution.
+
+The architecture must preserve mission identifiers, task identifiers, correlation identifiers, authorization context, and execution evidence throughout the complete workflow, including parallel execution.
 
 3.2 Important Flow Rules
 
@@ -1422,7 +1482,7 @@ Acceptance of this document does not mean implementation is complete.
 21. DOCUMENT STATUS
 
 Document: JARVIS System Boundaries and Architectural Decisions
-Version: 2.0.0
+Version: 2.1.0
 Architecture Status: Updated specification draft
 Implementation Status: Not yet verified
 Canonical Module Count: 18
