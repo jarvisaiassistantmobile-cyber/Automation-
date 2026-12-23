@@ -1,418 +1,335 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="te">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#050b16">
-  <meta name="description" content="JARVIS AI Assistant Interface">
-  <title>J.A.R.V.I.S — AI Operating System</title>
-
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #050b16;
-      --panel: rgba(10, 25, 43, 0.88);
-      --cyan: #00eaff;
-      --gold: #f5bd55;
-      --muted: #8ba9bd;
-      --border: rgba(0, 234, 255, 0.25);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      color: #e8faff;
-      background:
-        radial-gradient(ellipse at 50% 35%, #102b43 0%, transparent 55%),
-        linear-gradient(145deg, #030711, #081526 60%, #02050c);
-      font-family: Arial, sans-serif;
-    }
-
-    button, input {
-      font: inherit;
-    }
-
-    .app {
-      width: min(100%, 900px);
-      min-height: 100vh;
-      margin: auto;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 15px;
-    }
-
-    .brand {
-      color: var(--cyan);
-      font-size: 23px;
-      font-weight: 800;
-      letter-spacing: 4px;
-      text-shadow: 0 0 15px rgba(0, 234, 255, .6);
-    }
-
-    .version {
-      color: var(--muted);
-      font-size: 11px;
-      letter-spacing: 2px;
-    }
-
-    .status {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: #8df5b3;
-      font-size: 12px;
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #56f59a;
-      box-shadow: 0 0 12px #56f59a;
-    }
-
-    .hero {
-      text-align: center;
-      padding: 18px 0 10px;
-    }
-
-    .reactor {
-      width: 175px;
-      height: 175px;
-      margin: 8px auto 22px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      border: 2px solid var(--cyan);
-      background:
-        radial-gradient(circle, #0d5265 0%, #071b30 48%, #020914 72%);
-      box-shadow:
-        0 0 18px rgba(0, 234, 255, .6),
-        inset 0 0 25px rgba(0, 234, 255, .35);
-      position: relative;
-    }
-
-    .reactor::before,
-    .reactor::after {
-      content: "";
-      position: absolute;
-      inset: -12px;
-      border: 1px solid rgba(0, 234, 255, .45);
-      border-radius: 50%;
-    }
-
-    .reactor::after {
-      inset: 12px;
-      border-color: rgba(245, 189, 85, .7);
-    }
-
-    .reactor-core {
-      width: 68px;
-      height: 68px;
-      border-radius: 50%;
-      background: radial-gradient(circle, #ffffff, #00eaff 45%, #08718d);
-      box-shadow: 0 0 35px var(--cyan);
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(24px, 6vw, 38px);
-      letter-spacing: 5px;
-      color: var(--cyan);
-    }
-
-    .subtitle {
-      color: var(--muted);
-      font-size: 12px;
-      letter-spacing: 3px;
-      margin-top: 10px;
-    }
-
-    .panel {
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--panel);
-      box-shadow: 0 0 25px rgba(0, 234, 255, .06);
-      padding: 17px;
-    }
-
-    .panel-title {
-      color: var(--gold);
-      font-size: 12px;
-      letter-spacing: 2px;
-      margin-bottom: 13px;
-    }
-
-    .modules {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .module {
-      border: 1px solid rgba(0, 234, 255, .16);
-      border-radius: 9px;
-      padding: 12px;
-      background: rgba(0, 234, 255, .035);
-    }
-
-    .module strong {
-      display: block;
-      color: var(--cyan);
-      font-size: 12px;
-      margin-bottom: 6px;
-    }
-
-    .module span {
-      color: var(--muted);
-      font-size: 11px;
-    }
-
-    .chat {
-      min-height: 190px;
-      max-height: 340px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 5px 0;
-    }
-
-    .message {
-      max-width: 90%;
-      padding: 11px 13px;
-      border-radius: 10px;
-      font-size: 14px;
-      line-height: 1.5;
-      overflow-wrap: anywhere;
-    }
-
-    .jarvis-message {
-      align-self: flex-start;
-      border: 1px solid var(--border);
-      background: rgba(0, 234, 255, .07);
-    }
-
-    .user-message {
-      align-self: flex-end;
-      border: 1px solid rgba(245, 189, 85, .35);
-      background: rgba(245, 189, 85, .09);
-    }
-
-    .sender {
-      display: block;
-      color: var(--gold);
-      font-size: 10px;
-      letter-spacing: 1px;
-      margin-bottom: 5px;
-    }
-
-    .input-row {
-      display: flex;
-      gap: 9px;
-    }
-
-    .input-row input {
-      flex: 1;
-      min-width: 0;
-      padding: 14px;
-      color: white;
-      background: #071526;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      outline: none;
-    }
-
-    .input-row input:focus {
-      border-color: var(--cyan);
-    }
-
-    .input-row button {
-      padding: 0 17px;
-      color: #001018;
-      font-weight: bold;
-      background: var(--cyan);
-      border: 0;
-      border-radius: 9px;
-      cursor: pointer;
-    }
-
-    .input-row button:active {
-      transform: scale(.97);
-    }
-
-    footer {
-      margin-top: auto;
-      text-align: center;
-      color: #617d91;
-      font-size: 10px;
-      letter-spacing: 1px;
-      padding: 15px 0 5px;
-    }
-
-    @media (max-width: 420px) {
-      .app {
-        padding: 14px;
-      }
-
-      .brand {
-        font-size: 19px;
-      }
-
-      .modules {
-        grid-template-columns: 1fr 1fr;
-      }
-
-      .input-row button {
-        padding: 0 12px;
-      }
-    }
-  </style>
+  <meta name="theme-color" content="#020914">
+  <meta name="description" content="JARVIS Iron Man inspired AI Operating System HUD">
+  <title>J.A.R.V.I.S — Helmet HUD</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
 </head>
 
 <body>
-  <main class="app">
+  <main class="hud" id="jarvisHUD">
 
-    <header>
-      <div>
-        <div class="brand">J.A.R.V.I.S</div>
-        <div class="version">AI OPERATING SYSTEM</div>
+    <!-- TOP STATUS BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">J</span>
+        <div>
+          <h1>J.A.R.V.I.S</h1>
+          <small>PERSONAL AI OPERATING SYSTEM</small>
+        </div>
       </div>
 
-      <div class="status">
-        <span class="status-dot"></span>
-        <span id="systemStatus">UI ONLINE</span>
+      <div class="top-status">
+        <span class="status-indicator"></span>
+        <span id="systemStatus">STANDBY</span>
+      </div>
+
+      <div class="clock">
+        <strong id="liveTime">--:--:--</strong>
+        <span id="liveDate">Loading date...</span>
+        <small>INDIA · IST</small>
       </div>
     </header>
 
-    <section class="hero">
-      <div class="reactor" aria-label="JARVIS Arc Reactor">
-        <div class="reactor-core"></div>
-      </div>
+    <!-- MAIN HELMET VISION -->
+    <section class="helmet-view">
 
-      <h1>JARVIS</h1>
-      <div class="subtitle">YOUR INTELLIGENT ASSISTANT</div>
+      <!-- LEFT HUD -->
+      <aside class="hud-panel left-panel">
+        <div class="panel-heading">DEVICE DIAGNOSTICS</div>
+
+        <div class="dial">
+          <div class="dial-ring">
+            <span id="batteryValue">--%</span>
+          </div>
+          <small>BATTERY</small>
+        </div>
+
+        <div class="data-line">
+          <span>NETWORK</span>
+          <strong id="networkStatus">NOT CONNECTED</strong>
+        </div>
+
+        <div class="data-line">
+          <span>WI-FI</span>
+          <strong id="wifiStatus">UNKNOWN</strong>
+        </div>
+
+        <div class="data-line">
+          <span>BLUETOOTH</span>
+          <strong id="bluetoothStatus">UNKNOWN</strong>
+        </div>
+
+        <div class="data-line">
+          <span>STORAGE</span>
+          <strong id="storageStatus">NOT AVAILABLE</strong>
+        </div>
+
+        <div class="mini-graph">
+          <span>SYSTEM MONITOR</span>
+          <div class="graph-bars">
+            <i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER VISION -->
+      <section class="vision-center">
+
+        <div class="vision-label">
+          <span>OPTICAL INTERFACE</span>
+          <span id="visionStatus">STANDBY</span>
+        </div>
+
+        <div class="reticle" id="reticle">
+          <div class="reticle-ring ring-one"></div>
+          <div class="reticle-ring ring-two"></div>
+          <div class="reticle-ring ring-three"></div>
+          <div class="reticle-cross horizontal"></div>
+          <div class="reticle-cross vertical"></div>
+          <div class="reticle-core"></div>
+          <div class="reticle-dot"></div>
+        </div>
+
+        <div class="vision-message">
+          <h2 id="mainStatus">JARVIS STANDBY</h2>
+          <p id="statusMessage">
+            Awaiting wake command...
+          </p>
+        </div>
+
+        <div class="scan-data">
+          <span>HUD INTERFACE <b>READY</b></span>
+          <span>AI BRAIN <b id="brainStatus">NOT CONNECTED</b></span>
+          <span>VOICE SYSTEM <b id="voiceStatus">NOT CONNECTED</b></span>
+        </div>
+
+        <div class="voice-wave" id="voiceWave">
+          <i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i>
+        </div>
+
+      </section>
+
+      <!-- RIGHT HUD -->
+      <aside class="hud-panel right-panel">
+        <div class="panel-heading">INCOMING ALERTS</div>
+
+        <div class="alert-box">
+          <span class="alert-icon">✉</span>
+          <div>
+            <strong>MESSAGES</strong>
+            <small id="messageStatus">Awaiting permission</small>
+          </div>
+        </div>
+
+        <div class="alert-box">
+          <span class="alert-icon">◉</span>
+          <div>
+            <strong>WHATSAPP</strong>
+            <small id="whatsappStatus">Awaiting integration</small>
+          </div>
+        </div>
+
+        <div class="alert-box">
+          <span class="alert-icon">✉</span>
+          <div>
+            <strong>GMAIL</strong>
+            <small id="gmailStatus">Awaiting integration</small>
+          </div>
+        </div>
+
+        <div class="alert-box">
+          <span class="alert-icon">☎</span>
+          <div>
+            <strong>CALLS</strong>
+            <small id="callStatus">Awaiting permission</small>
+          </div>
+        </div>
+
+        <div class="panel-heading second-heading">
+          ENVIRONMENT
+        </div>
+
+        <div class="environment">
+          <strong id="temperature">--°C</strong>
+          <span id="weatherStatus">Weather API not connected</span>
+          <small id="locationStatus">Location unavailable</small>
+        </div>
+      </aside>
+
     </section>
 
-    <section class="panel">
-      <div class="panel-title">SYSTEM MODULES</div>
+    <!-- DAILY INTELLIGENCE -->
+    <section class="information-grid">
 
-      <div class="modules">
-        <div class="module">
-          <strong>AI BRAIN</strong>
-          <span>Awaiting integration</span>
+      <article class="info-card">
+        <div class="panel-heading">DAILY BRIEFING</div>
+        <div class="info-main" id="briefingDate">
+          Today's briefing
         </div>
+        <p id="briefingMessage">
+          Daily information will appear here after integration.
+        </p>
+        <span class="info-state">PERSONAL ASSISTANT</span>
+      </article>
 
-        <div class="module">
-          <strong>MISSION PLANNER</strong>
-          <span>Awaiting integration</span>
+      <article class="info-card">
+        <div class="panel-heading">FESTIVALS & SPECIAL DAYS</div>
+        <div class="info-main" id="festivalName">
+          Festival calendar
         </div>
+        <p id="festivalDetails">
+          Upcoming festivals and special days will appear here.
+        </p>
+        <span class="info-state">CALENDAR INTELLIGENCE</span>
+      </article>
 
-        <div class="module">
-          <strong>AUTOMATION ENGINE</strong>
-          <span>Awaiting integration</span>
+      <article class="info-card">
+        <div class="panel-heading">REMINDERS & EVENTS</div>
+        <div class="info-main" id="eventCount">
+          Events: Awaiting connection
         </div>
+        <p id="eventDetails">
+          Calendar and reminder integration pending.
+        </p>
+        <span class="info-state">SCHEDULE MONITOR</span>
+      </article>
 
-        <div class="module">
-          <strong>SECURITY MANAGER</strong>
-          <span>Awaiting integration</span>
-        </div>
+    </section>
 
-        <div class="module">
-          <strong>VERIFICATION</strong>
-          <span>Awaiting integration</span>
+    <!-- PROJECT FILE INTELLIGENCE -->
+    <section class="project-section">
+      <div class="section-heading">
+        <div>
+          <h2>PROJECT INTELLIGENCE</h2>
+          <small>REPOSITORY & FILE MONITOR</small>
         </div>
+        <span class="connection-label" id="repositoryStatus">
+          NOT CONNECTED
+        </span>
+      </div>
 
-        <div class="module">
-          <strong>MEMORY SYSTEM</strong>
-          <span>Awaiting integration</span>
-        </div>
+      <div class="project-grid">
+
+        <article class="project-card">
+          <span class="project-symbol">▤</span>
+          <strong>EXISTING FILES</strong>
+          <p id="existingFiles">Awaiting repository scan</p>
+        </article>
+
+        <article class="project-card">
+          <span class="project-symbol">＋</span>
+          <strong>FILES TO CREATE</strong>
+          <p id="filesToCreate">Awaiting project analysis</p>
+        </article>
+
+        <article class="project-card">
+          <span class="project-symbol">⚙</span>
+          <strong>PENDING TASKS</strong>
+          <p id="pendingTasks">Awaiting task analysis</p>
+        </article>
+
+        <article class="project-card">
+          <span class="project-symbol">⌘</span>
+          <strong>INTEGRATION STATUS</strong>
+          <p id="integrationStatus">Not verified</p>
+        </article>
+
+      </div>
+
+      <div class="project-report" id="projectReport">
+        JARVIS PROJECT REPORT:
+        Repository connection is not yet configured.
       </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-title">JARVIS COMMUNICATION</div>
+    <!-- SYSTEM MODULES -->
+    <section class="modules-section">
+      <div class="section-heading">
+        <div>
+          <h2>JARVIS SYSTEM MODULES</h2>
+          <small>18 CORE MODULES</small>
+        </div>
+        <span class="connection-label">STATUS MONITOR</span>
+      </div>
 
-      <div class="chat" id="chat">
-        <div class="message jarvis-message">
-          <span class="sender">JARVIS</span>
-          నమస్కారం! నేను JARVIS UI Prototype.
-          నా AI Brain మరియు Automation Engine ఇంకా
-          కనెక్ట్ చేయాల్సి ఉన్నాయి.
+      <div class="module-grid" id="moduleGrid">
+
+        <div class="module-item">M01 · Input Interface</div>
+        <div class="module-item">M02 · Language Processor</div>
+        <div class="module-item">M03 · Clarification Engine</div>
+        <div class="module-item">M04 · AI Brain</div>
+        <div class="module-item">M05 · Mission Commander</div>
+        <div class="module-item">M06 · Task Planner</div>
+        <div class="module-item">M07 · Dependency Manager</div>
+        <div class="module-item">M08 · Tool Registry</div>
+        <div class="module-item">M09 · Tool Router</div>
+        <div class="module-item">M10 · Security Manager</div>
+        <div class="module-item">M11 · Automation Engine</div>
+        <div class="module-item">M12 · Observer</div>
+        <div class="module-item">M13 · Verification Engine</div>
+        <div class="module-item">M14 · Recovery Manager</div>
+        <div class="module-item">M15 · Rollback Manager</div>
+        <div class="module-item">M16 · Workflow Memory</div>
+        <div class="module-item">M17 · Agent Coordinator</div>
+        <div class="module-item">M18 · Reporting Engine</div>
+
+      </div>
+    </section>
+
+    <!-- JARVIS COMMUNICATION -->
+    <section class="communication-section">
+      <div class="section-heading">
+        <div>
+          <h2>JARVIS COMMUNICATION</h2>
+          <small>TELUGU AI INTERFACE</small>
+        </div>
+        <span id="communicationStatus">UI READY</span>
+      </div>
+
+      <div class="conversation" id="conversation">
+        <div class="jarvis-message">
+          <strong>JARVIS</strong>
+          <p>
+            నమస్కారం సర్. JARVIS HUD ఇంటర్‌ఫేస్ సిద్ధంగా ఉంది.
+            నిజమైన AI, ఫోన్ మరియు నోటిఫికేషన్ కనెక్షన్లు
+            ఇంకా అనుసంధానం చేయాల్సి ఉన్నాయి.
+          </p>
         </div>
       </div>
 
-      <form class="input-row" id="chatForm">
+      <form id="commandForm" class="command-form">
         <input
-          id="messageInput"
+          id="commandInput"
           type="text"
-          placeholder="JARVIS కి మెసేజ్ టైప్ చేయండి..."
+          placeholder="JARVIS కి ఆదేశం ఇవ్వండి..."
           autocomplete="off"
-          aria-label="Message to JARVIS"
+          aria-label="JARVIS command"
         >
         <button type="submit">SEND</button>
       </form>
+
+      <div class="voice-controls">
+        <span id="microphoneStatus">VOICE: NOT CONNECTED</span>
+        <span id="listeningStatus">LISTENING: OFF</span>
+      </div>
     </section>
 
+    <!-- FOOTER -->
     <footer>
-      J.A.R.V.I.S • MOBILE AI PROJECT • UI PROTOTYPE
+      J.A.R.V.I.S · IRON MAN INSPIRED HELMET HUD
+      <span>UI PROTOTYPE · LIVE INTEGRATIONS PENDING</span>
     </footer>
 
   </main>
-
-  <script>
-    const chat = document.getElementById("chat");
-    const form = document.getElementById("chatForm");
-    const input = document.getElementById("messageInput");
-
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-
-      const message = input.value.trim();
-
-      if (!message) {
-        return;
-      }
-
-      addMessage("YOU", message, "user-message");
-      input.value = "";
-
-      addMessage(
-        "JARVIS",
-        "మీ మెసేజ్ UI ద్వారా అందింది. నిజమైన AI Brain కనెక్ట్ చేసిన తర్వాత దాన్ని విశ్లేషించి సమాధానం ఇస్తాను.",
-        "jarvis-message"
-      );
-    });
-
-    function addMessage(sender, content, className) {
-      const message = document.createElement("div");
-      message.className = "message " + className;
-
-      const senderElement = document.createElement("span");
-      senderElement.className = "sender";
-      senderElement.textContent = sender;
-
-      const contentElement = document.createElement("span");
-      contentElement.textContent = content;
-
-      message.append(senderElement, contentElement);
-      chat.appendChild(message);
-      chat.scrollTop = chat.scrollHeight;
-    }
-  </script>
 </body>
 </html>
