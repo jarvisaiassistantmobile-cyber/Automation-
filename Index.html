@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#050b16">
+  <meta name="description" content="JARVIS AI Assistant Interface">
+  <title>J.A.R.V.I.S — AI Operating System</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050b16;
+      --panel: rgba(10, 25, 43, 0.88);
+      --cyan: #00eaff;
+      --gold: #f5bd55;
+      --muted: #8ba9bd;
+      --border: rgba(0, 234, 255, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #e8faff;
+      background:
+        radial-gradient(ellipse at 50% 35%, #102b43 0%, transparent 55%),
+        linear-gradient(145deg, #030711, #081526 60%, #02050c);
+      font-family: Arial, sans-serif;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    .app {
+      width: min(100%, 900px);
+      min-height: 100vh;
+      margin: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 15px;
+    }
+
+    .brand {
+      color: var(--cyan);
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: 4px;
+      text-shadow: 0 0 15px rgba(0, 234, 255, .6);
+    }
+
+    .version {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 2px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #8df5b3;
+      font-size: 12px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #56f59a;
+      box-shadow: 0 0 12px #56f59a;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 18px 0 10px;
+    }
+
+    .reactor {
+      width: 175px;
+      height: 175px;
+      margin: 8px auto 22px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--cyan);
+      background:
+        radial-gradient(circle, #0d5265 0%, #071b30 48%, #020914 72%);
+      box-shadow:
+        0 0 18px rgba(0, 234, 255, .6),
+        inset 0 0 25px rgba(0, 234, 255, .35);
+      position: relative;
+    }
+
+    .reactor::before,
+    .reactor::after {
+      content: "";
+      position: absolute;
+      inset: -12px;
+      border: 1px solid rgba(0, 234, 255, .45);
+      border-radius: 50%;
+    }
+
+    .reactor::after {
+      inset: 12px;
+      border-color: rgba(245, 189, 85, .7);
+    }
+
+    .reactor-core {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff, #00eaff 45%, #08718d);
+      box-shadow: 0 0 35px var(--cyan);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 6vw, 38px);
+      letter-spacing: 5px;
+      color: var(--cyan);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 3px;
+      margin-top: 10px;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 0 25px rgba(0, 234, 255, .06);
+      padding: 17px;
+    }
+
+    .panel-title {
+      color: var(--gold);
+      font-size: 12px;
+      letter-spacing: 2px;
+      margin-bottom: 13px;
+    }
+
+    .modules {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .module {
+      border: 1px solid rgba(0, 234, 255, .16);
+      border-radius: 9px;
+      padding: 12px;
+      background: rgba(0, 234, 255, .035);
+    }
+
+    .module strong {
+      display: block;
+      color: var(--cyan);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .module span {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .chat {
+      min-height: 190px;
+      max-height: 340px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 5px 0;
+    }
+
+    .message {
+      max-width: 90%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .jarvis-message {
+      align-self: flex-start;
+      border: 1px solid var(--border);
+      background: rgba(0, 234, 255, .07);
+    }
+
+    .user-message {
+      align-self: flex-end;
+      border: 1px solid rgba(245, 189, 85, .35);
+      background: rgba(245, 189, 85, .09);
+    }
+
+    .sender {
+      display: block;
+      color: var(--gold);
+      font-size: 10px;
+      letter-spacing: 1px;
+      margin-bottom: 5px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 9px;
+    }
+
+    .input-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 14px;
+      color: white;
+      background: #071526;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      outline: none;
+    }
+
+    .input-row input:focus {
+      border-color: var(--cyan);
+    }
+
+    .input-row button {
+      padding: 0 17px;
+      color: #001018;
+      font-weight: bold;
+      background: var(--cyan);
+      border: 0;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .input-row button:active {
+      transform: scale(.97);
+    }
+
+    footer {
+      margin-top: auto;
+      text-align: center;
+      color: #617d91;
+      font-size: 10px;
+      letter-spacing: 1px;
+      padding: 15px 0 5px;
+    }
+
+    @media (max-width: 420px) {
+      .app {
+        padding: 14px;
+      }
+
+      .brand {
+        font-size: 19px;
+      }
+
+      .modules {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .input-row button {
+        padding: 0 12px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+
+    <header>
+      <div>
+        <div class="brand">J.A.R.V.I.S</div>
+        <div class="version">AI OPERATING SYSTEM</div>
+      </div>
+
+      <div class="status">
+        <span class="status-dot"></span>
+        <span id="systemStatus">UI ONLINE</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="reactor" aria-label="JARVIS Arc Reactor">
+        <div class="reactor-core"></div>
+      </div>
+
+      <h1>JARVIS</h1>
+      <div class="subtitle">YOUR INTELLIGENT ASSISTANT</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">SYSTEM MODULES</div>
+
+      <div class="modules">
+        <div class="module">
+          <strong>AI BRAIN</strong>
+          <span>Awaiting integration</span>
+        </div>
+
+        <div class="module">
+          <strong>MISSION PLANNER</strong>
+          <span>Awaiting integration</span>
+        </div>
+
+        <div class="module">
+          <strong>AUTOMATION ENGINE</strong>
+          <span>Awaiting integration</span>
+        </div>
+
+        <div class="module">
+          <strong>SECURITY MANAGER</strong>
+          <span>Awaiting integration</span>
+        </div>
+
+        <div class="module">
+          <strong>VERIFICATION</strong>
+          <span>Awaiting integration</span>
+        </div>
+
+        <div class="module">
+          <strong>MEMORY SYSTEM</strong>
+          <span>Awaiting integration</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">JARVIS COMMUNICATION</div>
+
+      <div class="chat" id="chat">
+        <div class="message jarvis-message">
+          <span class="sender">JARVIS</span>
+          నమస్కారం! నేను JARVIS UI Prototype.
+          నా AI Brain మరియు Automation Engine ఇంకా
+          కనెక్ట్ చేయాల్సి ఉన్నాయి.
+        </div>
+      </div>
+
+      <form class="input-row" id="chatForm">
+        <input
+          id="messageInput"
+          type="text"
+          placeholder="JARVIS కి మెసేజ్ టైప్ చేయండి..."
+          autocomplete="off"
+          aria-label="Message to JARVIS"
+        >
+        <button type="submit">SEND</button>
+      </form>
+    </section>
+
+    <footer>
+      J.A.R.V.I.S • MOBILE AI PROJECT • UI PROTOTYPE
+    </footer>
+
+  </main>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("chatForm");
+    const input = document.getElementById("messageInput");
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const message = input.value.trim();
+
+      if (!message) {
+        return;
+      }
+
+      addMessage("YOU", message, "user-message");
+      input.value = "";
+
+      addMessage(
+        "JARVIS",
+        "మీ మెసేజ్ UI ద్వారా అందింది. నిజమైన AI Brain కనెక్ట్ చేసిన తర్వాత దాన్ని విశ్లేషించి సమాధానం ఇస్తాను.",
+        "jarvis-message"
+      );
+    });
+
+    function addMessage(sender, content, className) {
+      const message = document.createElement("div");
+      message.className = "message " + className;
+
+      const senderElement = document.createElement("span");
+      senderElement.className = "sender";
+      senderElement.textContent = sender;
+
+      const contentElement = document.createElement("span");
+      contentElement.textContent = content;
+
+      message.append(senderElement, contentElement);
+      chat.appendChild(message);
+      chat.scrollTop = chat.scrollHeight;
+    }
+  </script>
+</body>
+</html>
