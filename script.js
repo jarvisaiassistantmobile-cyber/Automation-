@@ -2,28 +2,51 @@
 "use strict";
 
 /*
- * JARVIS Helmet HUD
- * Frontend prototype — real phone, weather, calendar,
- * notification and GitHub integrations are not connected yet.
+ * JARVIS HELMET HUD
+ * Frontend interaction layer
+ *
+ * Prototype only:
+ * Real AI, Android controls, notifications,
+ * weather and GitHub API integrations are pending.
  */
 
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  const elements = {
-    liveTime: $("liveTime"),
-    liveDate: $("liveDate"),
-    systemStatus: $("systemStatus"),
-    festivalName: $("festivalName"),
-    existingFiles: $("existingFiles"),
-    commandForm: $("commandForm"),
-    moduleGrid: $("moduleGrid")
-  };
-
   const state = {
     active: false,
     speechEnabled: true,
     commandCount: 0
+  };
+
+  const el = {
+    liveTime: $("liveTime"),
+    liveDate: $("liveDate"),
+    systemStatus: $("systemStatus"),
+    communicationStatus: $("communicationStatus"),
+    commandForm: $("commandForm"),
+    commandInput: $("commandInput"),
+    conversation: $("conversation"),
+    moduleGrid: $("moduleGrid"),
+    voiceStatus: $("voiceStatus"),
+    listeningStatus: $("listeningStatus"),
+    microphoneStatus: $("microphoneStatus"),
+    mainStatus: $("mainStatus"),
+    statusMessage: $("statusMessage"),
+    brainStatus: $("brainStatus"),
+    repositoryStatus: $("repositoryStatus"),
+    existingFiles: $("existingFiles"),
+    filesToCreate: $("filesToCreate"),
+    pendingTasks: $("pendingTasks"),
+    integrationStatus: $("integrationStatus"),
+    projectReport: $("projectReport"),
+    festivalName: $("festivalName"),
+    festivalDetails: $("festivalDetails"),
+    eventCount: $("eventCount"),
+    eventDetails: $("eventDetails"),
+    weatherStatus: $("weatherStatus"),
+    locationStatus: $("locationStatus"),
+    temperature: $("temperature")
   };
 
   const timeFormatter = new Intl.DateTimeFormat("te-IN", {
@@ -42,66 +65,58 @@
     day: "numeric"
   });
 
+  function setText(element, value) {
+    if (element) {
+      element.textContent = value;
+    }
+  }
+
   function updateClock() {
     const now = new Date();
 
-    if (elements.liveTime) {
-      elements.liveTime.textContent = timeFormatter.format(now);
-    }
-
-    if (elements.liveDate) {
-      elements.liveDate.textContent = dateFormatter.format(now);
-    }
+    setText(el.liveTime, timeFormatter.format(now));
+    setText(el.liveDate, dateFormatter.format(now));
   }
 
-  function setStatus(message) {
-    if (elements.systemStatus) {
-      elements.systemStatus.textContent = message;
-    }
-  }
-
-  function activateHud() {
-    state.active = true;
-
-    document.body.classList.add("hud-active");
-    setStatus("JARVIS ACTIVE");
-
-    showMessage("JARVIS", "నమస్కారం సర్. JARVIS సిద్ధంగా ఉంది.");
-
-    speak("నమస్కారం సర్. జార్విస్ సిద్ధంగా ఉంది.");
-  }
-
-  function showMessage(sender, message) {
-    const output = $("conversationOutput");
-
-    if (!output) {
-      console.info(`[${sender}] ${message}`);
+  function addMessage(sender, message) {
+    if (!el.conversation) {
+      console.warn("Conversation container is missing.");
       return;
     }
 
-    const item = document.createElement("div");
-    item.className = "conversation-message";
+    const wrapper = document.createElement("div");
+    wrapper.className =
+      sender === "JARVIS"
+        ? "jarvis-message"
+        : "user-message";
 
     const heading = document.createElement("strong");
     heading.textContent = sender;
 
-    const content = document.createElement("p");
-    content.textContent = message;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = message;
 
-    item.append(heading, content);
-    output.appendChild(item);
-    output.scrollTop = output.scrollHeight;
+    wrapper.append(heading, paragraph);
+    el.conversation.appendChild(wrapper);
+
+    el.conversation.scrollTop =
+      el.conversation.scrollHeight;
   }
 
   function speak(message) {
-    if (!state.speechEnabled || !("speechSynthesis" in window)) {
+    if (
+      !state.speechEnabled ||
+      !("speechSynthesis" in window)
+    ) {
       return;
     }
 
     try {
       window.speechSynthesis.cancel();
 
-      const utterance = new SpeechSynthesisUtterance(message);
+      const utterance =
+        new SpeechSynthesisUtterance(message);
+
       utterance.lang = "te-IN";
       utterance.rate = 0.95;
       utterance.pitch = 0.9;
@@ -112,117 +127,203 @@
     }
   }
 
-  function updateModuleStatuses() {
-    if (!elements.moduleGrid) return;
+  function setSystemStatus(message) {
+    setText(el.systemStatus, message);
+    setText(el.mainStatus, message);
+  }
 
-    const modules = elements.moduleGrid.querySelectorAll(
-      ".module-item"
-    );
+  function activateHud() {
+    if (state.active) return;
+
+    state.active = true;
+
+    document.body.classList.add("hud-active");
+
+    setSystemStatus("JARVIS ACTIVE");
+    setText(el.communicationStatus, "SYSTEM ACTIVE");
+    setText(el.statusMessage, "JARVIS ONLINE");
+    setText(el.listeningStatus, "LISTENING: READY");
+    setText(el.voiceStatus, "VOICE: OUTPUT AVAILABLE");
+
+    const greeting =
+      "నమస్కారం సర్. JARVIS సిద్ధంగా ఉంది. మీ ఆదేశం కోసం ఎదురుచూస్తున్నాను.";
+
+    addMessage("JARVIS", greeting);
+    speak(greeting);
+  }
+
+  function updateModuleStatuses() {
+    if (!el.moduleGrid) return;
+
+    const modules =
+      el.moduleGrid.querySelectorAll(".module-item");
 
     modules.forEach((module) => {
-      if (!module.querySelector(".module-status")) {
-        const status = document.createElement("span");
+      let status =
+        module.querySelector(".module-status");
+
+      if (!status) {
+        status = document.createElement("span");
         status.className = "module-status";
-        status.textContent = "NOT CONNECTED";
         module.appendChild(status);
       }
+
+      status.textContent = "NOT CONNECTED";
     });
   }
 
-  function showIntegrationNotice() {
-    if (elements.existingFiles) {
-      elements.existingFiles.textContent =
-        "GitHub repository connection pending";
-    }
+  function showIntegrationStatus() {
+    setText(
+      el.repositoryStatus,
+      "GITHUB API: NOT CONNECTED"
+    );
 
-    if (elements.festivalName) {
-      elements.festivalName.textContent =
-        "Calendar integration pending";
-    }
+    setText(
+      el.existingFiles,
+      "Repository scan pending"
+    );
 
-    const notification = $("notificationStatus");
+    setText(
+      el.filesToCreate,
+      "Project analysis pending"
+    );
 
-    if (notification) {
-      notification.textContent =
-        "Android notification permission and integration pending";
-    }
+    setText(
+      el.pendingTasks,
+      "Task planner integration pending"
+    );
 
-    const weather = $("weatherStatus");
+    setText(
+      el.integrationStatus,
+      "Integration verification pending"
+    );
 
-    if (weather) {
-      weather.textContent =
-        "Live weather connection pending";
-    }
+    setText(
+      el.projectReport,
+      "JARVIS PROJECT REPORT: Live repository access is not connected."
+    );
+
+    setText(
+      el.festivalName,
+      "Calendar integration pending"
+    );
+
+    setText(
+      el.festivalDetails,
+      "Festival information requires a calendar data source."
+    );
+
+    setText(
+      el.eventCount,
+      "Events: Not connected"
+    );
+
+    setText(
+      el.eventDetails,
+      "Reminder and calendar integration pending."
+    );
+
+    setText(
+      el.weatherStatus,
+      "Weather API: NOT CONNECTED"
+    );
+
+    setText(
+      el.locationStatus,
+      "Location permission: NOT CONNECTED"
+    );
+
+    setText(
+      el.temperature,
+      "--"
+    );
+
+    setText(
+      el.microphoneStatus,
+      "VOICE: NOT CONNECTED"
+    );
+
+    setText(
+      el.listeningStatus,
+      "LISTENING: OFF"
+    );
+
+    setText(
+      el.brainStatus,
+      "AI BRAIN: NOT CONNECTED"
+    );
   }
 
   function getReply(command) {
-    const text = command.toLowerCase().trim();
+    const value = command.trim().toLowerCase();
 
     if (
-      text === "hey jarvis" ||
-      text === "jarvis" ||
-      text === "హే జార్విస్" ||
-      text === "జార్విస్"
+      value === "hey jarvis" ||
+      value === "jarvis" ||
+      value === "హే జార్విస్" ||
+      value === "జార్విస్"
     ) {
       activateHud();
       return null;
     }
 
     if (
-      text.includes("hello") ||
-      text.includes("హలో") ||
-      text.includes("నమస్కారం")
+      value.includes("నమస్కారం") ||
+      value.includes("హలో") ||
+      value.includes("hello")
     ) {
-      return "నమస్కారం సర్. మీ ఆదేశం కోసం సిద్ధంగా ఉన్నాను.";
+      return "నమస్కారం సర్. నేను సిద్ధంగా ఉన్నాను.";
     }
 
     if (
-      text.includes("time") ||
-      text.includes("సమయం") ||
-      text.includes("టైమ్")
+      value.includes("సమయం") ||
+      value.includes("time") ||
+      value.includes("టైమ్")
     ) {
-      return `ప్రస్తుత సమయం ${timeFormatter.format(new Date())}.`;
+      return "ప్రస్తుత సమయం " +
+        timeFormatter.format(new Date());
     }
 
     if (
-      text.includes("date") ||
-      text.includes("తేదీ")
+      value.includes("తేదీ") ||
+      value.includes("date")
     ) {
-      return `ఈరోజు తేదీ ${dateFormatter.format(new Date())}.`;
+      return "ఈరోజు తేదీ " +
+        dateFormatter.format(new Date());
     }
 
     if (
-      text.includes("status") ||
-      text.includes("స్టేటస్")
+      value.includes("స్టేటస్") ||
+      value.includes("status")
     ) {
-      return "JARVIS HUD నడుస్తోంది. External integrations ఇంకా కనెక్ట్ కాలేదు.";
+      return "JARVIS HUD నడుస్తోంది. AI Brain మరియు external integrations ఇంకా కనెక్ట్ కాలేదు.";
     }
 
     if (
-      text.includes("notification") ||
-      text.includes("నోటిఫికేషన్")
+      value.includes("నోటిఫికేషన్") ||
+      value.includes("notification")
     ) {
-      return "ఫోన్ నోటిఫికేషన్ల కోసం Android integration మరియు అనుమతులు అవసరం.";
+      return "ఫోన్ నోటిఫికేషన్లు చదవడానికి Android notification integration మరియు అనుమతులు అవసరం.";
     }
 
     if (
-      text.includes("weather") ||
-      text.includes("వాతావరణం")
+      value.includes("వాతావరణం") ||
+      value.includes("weather")
     ) {
-      return "Live weather సమాచారం కోసం weather service integration అవసరం.";
+      return "Live weather సమాచారం కోసం weather API integration అవసరం.";
     }
 
     if (
-      text.includes("github") ||
-      text.includes("files") ||
-      text.includes("ఫైల్స్")
+      value.includes("github") ||
+      value.includes("ఫైల్స్") ||
+      value.includes("files")
     ) {
-      return "GitHub repository API connection ఇంకా చేయలేదు. ప్రస్తుతం ఫైళ్లను ప్రత్యక్షంగా చదవలేను.";
+      return "GitHub API ఇంకా కనెక్ట్ కాలేదు. Repository ఫైళ్లను ప్రత్యక్షంగా చదవలేను.";
     }
 
     if (
-      text.includes("stop") ||
-      text.includes("ఆపు")
+      value.includes("ఆపు") ||
+      value.includes("stop")
     ) {
       if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
@@ -231,7 +332,7 @@
       return "Voice output నిలిపివేశాను.";
     }
 
-    return "మీ command అందింది. దీన్ని నిజంగా అమలు చేయడానికి AI Brain మరియు Tool Integration ఇంకా కనెక్ట్ చేయాలి.";
+    return "మీ ఆదేశం అందింది. దీన్ని నిజంగా అమలు చేయడానికి AI Brain మరియు Automation Engine integration అవసరం.";
   }
 
   function handleCommand(command) {
@@ -241,66 +342,84 @@
 
     state.commandCount += 1;
 
-    showMessage("YOU", cleanCommand);
+    addMessage("YOU", cleanCommand);
+
+    if (!state.active) {
+      activateHud();
+    }
 
     const reply = getReply(cleanCommand);
 
     if (reply) {
-      showMessage("JARVIS", reply);
+      addMessage("JARVIS", reply);
       speak(reply);
     }
   }
 
   function setupCommandForm() {
-    const form = elements.commandForm;
-
-    if (!form) {
-      console.warn("Command form not found.");
+    if (!el.commandForm || !el.commandInput) {
+      console.error("Command form or input is missing.");
       return;
     }
 
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
+    el.commandForm.addEventListener(
+      "submit",
+      (event) => {
+        event.preventDefault();
 
-      const input =
-        $("commandInput") ||
-        form.querySelector('input[type="text"]') ||
-        form.querySelector("textarea");
+        const command = el.commandInput.value;
 
-      if (!input) return;
+        handleCommand(command);
 
-      handleCommand(input.value);
-      input.value = "";
-    });
+        el.commandInput.value = "";
+        el.commandInput.focus();
+      }
+    );
   }
 
-  function setupWakeButton() {
-    const button = $("activateJarvis");
+  function setupKeyboardWakeCommand() {
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
 
-    if (!button) return;
+      const target = event.target;
 
-    button.addEventListener("click", activateHud);
+      if (
+        target === el.commandInput ||
+        target?.tagName === "TEXTAREA"
+      ) {
+        return;
+      }
+
+      // Keyboard shortcut: Ctrl + J
+      if (event.ctrlKey && event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        activateHud();
+      }
+    });
   }
 
   function initialize() {
     updateClock();
+
     window.setInterval(updateClock, 1000);
 
     updateModuleStatuses();
-    showIntegrationNotice();
+    showIntegrationStatus();
 
     setupCommandForm();
-    setupWakeButton();
+    setupKeyboardWakeCommand();
 
-    setStatus("SYSTEM STANDBY");
+    setSystemStatus("SYSTEM STANDBY");
 
-    console.info("JARVIS HUD frontend initialized.");
+    console.info("JARVIS HUD initialized successfully.");
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initialize, {
-      once: true
-    });
+    document.addEventListener(
+      "DOMContentLoaded",
+      initialize,
+      { once: true }
+    );
   } else {
     initialize();
   }
