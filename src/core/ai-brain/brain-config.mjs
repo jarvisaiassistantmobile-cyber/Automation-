@@ -1,3 +1,4 @@
+
 import {
   SUPPORTED_LANGUAGES,
 } from "./brain-contracts.mjs";
@@ -25,12 +26,12 @@ export const DEFAULT_BRAIN_CONFIG = Object.freeze({
   }),
 
   language: Object.freeze({
-    default: SUPPORTED_LANGUAGES.TELUGU,
+    default: "TELUGU",
     supported: Object.freeze([
-      SUPPORTED_LANGUAGES.TELUGU,
-      SUPPORTED_LANGUAGES.ENGLISH,
-      SUPPORTED_LANGUAGES.MIXED_TE_EN,
-      SUPPORTED_LANGUAGES.UNKNOWN,
+      "TELUGU",
+      "ENGLISH",
+      "MIXED_TE_EN",
+      "UNKNOWN",
     ]),
   }),
 
@@ -92,10 +93,11 @@ function validateEndpoint(value, field) {
     !value.startsWith("/") ||
     value.startsWith("//") ||
     value.includes("?") ||
-    value.includes("#")
+    value.includes("#") ||
+    value.includes("\\")
   ) {
     throw new BrainConfigError(
-      `${field} must be a relative endpoint beginning with /.`,
+      `${field} must be a safe relative endpoint beginning with /.`,
       { field, value }
     );
   }
@@ -132,6 +134,15 @@ function validateBackendUrl(value) {
     );
   }
 
+  if (
+    parsed.pathname !== "/" &&
+    parsed.pathname !== ""
+  ) {
+    throw new BrainConfigError(
+      "Backend baseUrl must contain only the origin."
+    );
+  }
+
   return parsed.origin;
 }
 
@@ -144,6 +155,17 @@ function mergeSection(defaults, overrides, section) {
     throw new BrainConfigError(
       `${section} must be a plain object.`
     );
+  }
+
+  const allowedKeys = Object.keys(defaults);
+
+  for (const key of Object.keys(overrides)) {
+    if (!allowedKeys.includes(key)) {
+      throw new BrainConfigError(
+        `Unknown ${section} option: ${key}`,
+        { section, key }
+      );
+    }
   }
 
   return {
@@ -171,13 +193,17 @@ function freezeLanguage(language) {
   const supported = [...new Set(language.supported)];
 
   for (const item of supported) {
-    if (
-      !Object.values(SUPPORTED_LANGUAGES).includes(item)
-    ) {
+    if (!SUPPORTED_LANGUAGES.includes(item)) {
       throw new BrainConfigError(
         `Unsupported language: ${item}`
       );
     }
+  }
+
+  if (!SUPPORTED_LANGUAGES.includes(language.default)) {
+    throw new BrainConfigError(
+      `Unsupported default language: ${language.default}`
+    );
   }
 
   if (!supported.includes(language.default)) {
