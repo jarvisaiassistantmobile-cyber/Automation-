@@ -1,4 +1,9 @@
 
+/**
+ * JARVIS AI BRAIN
+ * FILE 02: CENTRAL CONFIGURATION
+ */
+
 import {
   SUPPORTED_LANGUAGES,
 } from "./brain-contracts.mjs";
@@ -7,7 +12,6 @@ export const DEFAULT_BRAIN_CONFIG = Object.freeze({
   backend: Object.freeze({
     baseUrl:
       "https://jarvis-gemini-backend.comeing127.workers.dev",
-
     chatEndpoint: "/chat",
     healthEndpoint: "/health",
     requestTimeoutMs: 30000,
@@ -27,12 +31,7 @@ export const DEFAULT_BRAIN_CONFIG = Object.freeze({
 
   language: Object.freeze({
     default: "TELUGU",
-    supported: Object.freeze([
-      "TELUGU",
-      "ENGLISH",
-      "MIXED_TE_EN",
-      "UNKNOWN",
-    ]),
+    supported: SUPPORTED_LANGUAGES,
   }),
 
   features: Object.freeze({
@@ -54,10 +53,7 @@ export class BrainConfigError extends Error {
 }
 
 function isPlainObject(value) {
-  if (
-    value === null ||
-    typeof value !== "object"
-  ) {
+  if (!value || typeof value !== "object") {
     return false;
   }
 
@@ -69,83 +65,6 @@ function isPlainObject(value) {
   );
 }
 
-function validatePositiveInteger(
-  value,
-  field,
-  minimum = 1
-) {
-  if (
-    !Number.isSafeInteger(value) ||
-    value < minimum
-  ) {
-    throw new BrainConfigError(
-      `${field} must be an integer >= ${minimum}.`,
-      { field, value }
-    );
-  }
-
-  return value;
-}
-
-function validateEndpoint(value, field) {
-  if (
-    typeof value !== "string" ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("?") ||
-    value.includes("#") ||
-    value.includes("\\")
-  ) {
-    throw new BrainConfigError(
-      `${field} must be a safe relative endpoint beginning with /.`,
-      { field, value }
-    );
-  }
-
-  return value;
-}
-
-function validateBackendUrl(value) {
-  if (typeof value !== "string") {
-    throw new BrainConfigError(
-      "backend.baseUrl must be a string."
-    );
-  }
-
-  let parsed;
-
-  try {
-    parsed = new URL(value);
-  } catch {
-    throw new BrainConfigError(
-      "backend.baseUrl must be a valid URL."
-    );
-  }
-
-  if (
-    parsed.protocol !== "https:" ||
-    parsed.username ||
-    parsed.password ||
-    parsed.search ||
-    parsed.hash
-  ) {
-    throw new BrainConfigError(
-      "Backend URL must use HTTPS and cannot contain credentials, query parameters, or fragments."
-    );
-  }
-
-  if (
-    parsed.pathname !== "/" &&
-    parsed.pathname !== ""
-  ) {
-    throw new BrainConfigError(
-      "Backend baseUrl must contain only the origin."
-    );
-  }
-
-  return parsed.origin;
-}
-
 function mergeSection(defaults, overrides, section) {
   if (overrides === undefined) {
     return { ...defaults };
@@ -153,17 +72,14 @@ function mergeSection(defaults, overrides, section) {
 
   if (!isPlainObject(overrides)) {
     throw new BrainConfigError(
-      `${section} must be a plain object.`
+      `${section} must be an object.`
     );
   }
 
-  const allowedKeys = Object.keys(defaults);
-
   for (const key of Object.keys(overrides)) {
-    if (!allowedKeys.includes(key)) {
+    if (!Object.hasOwn(defaults, key)) {
       throw new BrainConfigError(
-        `Unknown ${section} option: ${key}`,
-        { section, key }
+        `Unknown ${section} option: ${key}`
       );
     }
   }
@@ -174,10 +90,67 @@ function mergeSection(defaults, overrides, section) {
   };
 }
 
-function freezeLanguage(language) {
+function positiveInteger(value, name, minimum = 1) {
+  if (
+    !Number.isSafeInteger(value) ||
+    value < minimum
+  ) {
+    throw new BrainConfigError(
+      `${name} must be an integer >= ${minimum}.`
+    );
+  }
+
+  return value;
+}
+
+function validateBackendUrl(value) {
+  let parsed;
+
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new BrainConfigError(
+      "Invalid backend URL."
+    );
+  }
+
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash ||
+    (parsed.pathname !== "/" && parsed.pathname !== "")
+  ) {
+    throw new BrainConfigError(
+      "Backend URL must be an HTTPS origin without credentials, path, query or fragment."
+    );
+  }
+
+  return parsed.origin;
+}
+
+function validateEndpoint(value, name) {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("?") ||
+    value.includes("#") ||
+    value.includes("\\")
+  ) {
+    throw new BrainConfigError(
+      `${name} must be a safe relative endpoint.`
+    );
+  }
+
+  return value;
+}
+
+function validateLanguage(language) {
   if (!isPlainObject(language)) {
     throw new BrainConfigError(
-      "language must be a plain object."
+      "language must be an object."
     );
   }
 
@@ -186,7 +159,7 @@ function freezeLanguage(language) {
     language.supported.length === 0
   ) {
     throw new BrainConfigError(
-      "language.supported must be a non-empty array."
+      "At least one supported language is required."
     );
   }
 
@@ -200,15 +173,12 @@ function freezeLanguage(language) {
     }
   }
 
-  if (!SUPPORTED_LANGUAGES.includes(language.default)) {
+  if (
+    !SUPPORTED_LANGUAGES.includes(language.default) ||
+    !supported.includes(language.default)
+  ) {
     throw new BrainConfigError(
-      `Unsupported default language: ${language.default}`
-    );
-  }
-
-  if (!supported.includes(language.default)) {
-    throw new BrainConfigError(
-      "Default language must be included in supported languages."
+      "Default language must be supported."
     );
   }
 
@@ -218,10 +188,10 @@ function freezeLanguage(language) {
   });
 }
 
-function freezeFeatures(features) {
+function validateFeatures(features) {
   if (!isPlainObject(features)) {
     throw new BrainConfigError(
-      "features must be a plain object."
+      "features must be an object."
     );
   }
 
@@ -239,7 +209,7 @@ function freezeFeatures(features) {
 export function createBrainConfig(overrides = {}) {
   if (!isPlainObject(overrides)) {
     throw new BrainConfigError(
-      "Configuration overrides must be a plain object."
+      "Configuration overrides must be an object."
     );
   }
 
@@ -254,8 +224,7 @@ export function createBrainConfig(overrides = {}) {
   for (const key of Object.keys(overrides)) {
     if (!allowedSections.includes(key)) {
       throw new BrainConfigError(
-        `Unknown configuration section: ${key}`,
-        { key }
+        `Unknown configuration section: ${key}`
       );
     }
   }
@@ -290,77 +259,69 @@ export function createBrainConfig(overrides = {}) {
     "features"
   );
 
-  const config = {
+  const result = {
     backend: Object.freeze({
       baseUrl: validateBackendUrl(backend.baseUrl),
-
       chatEndpoint: validateEndpoint(
         backend.chatEndpoint,
         "backend.chatEndpoint"
       ),
-
       healthEndpoint: validateEndpoint(
         backend.healthEndpoint,
         "backend.healthEndpoint"
       ),
-
-      requestTimeoutMs: validatePositiveInteger(
+      requestTimeoutMs: positiveInteger(
         backend.requestTimeoutMs,
         "backend.requestTimeoutMs"
       ),
     }),
 
     limits: Object.freeze({
-      maxMessageLength: validatePositiveInteger(
+      maxMessageLength: positiveInteger(
         limits.maxMessageLength,
         "limits.maxMessageLength"
       ),
-
-      maxHistoryMessages: validatePositiveInteger(
+      maxHistoryMessages: positiveInteger(
         limits.maxHistoryMessages,
         "limits.maxHistoryMessages"
       ),
-
-      maxHistoryMessageLength: validatePositiveInteger(
+      maxHistoryMessageLength: positiveInteger(
         limits.maxHistoryMessageLength,
         "limits.maxHistoryMessageLength"
       ),
     }),
 
     retry: Object.freeze({
-      maxAttempts: validatePositiveInteger(
+      maxAttempts: positiveInteger(
         retry.maxAttempts,
         "retry.maxAttempts"
       ),
-
-      initialDelayMs: validatePositiveInteger(
+      initialDelayMs: positiveInteger(
         retry.initialDelayMs,
         "retry.initialDelayMs",
         0
       ),
-
-      maxDelayMs: validatePositiveInteger(
+      maxDelayMs: positiveInteger(
         retry.maxDelayMs,
         "retry.maxDelayMs",
         0
       ),
     }),
 
-    language: freezeLanguage(language),
-
-    features: freezeFeatures(features),
+    language: validateLanguage(language),
+    features: validateFeatures(features),
   };
 
   if (
-    config.retry.maxDelayMs <
-    config.retry.initialDelayMs
+    result.retry.maxDelayMs <
+    result.retry.initialDelayMs
   ) {
     throw new BrainConfigError(
-      "retry.maxDelayMs cannot be less than retry.initialDelayMs."
+      "maxDelayMs cannot be less than initialDelayMs."
     );
   }
 
-  return Object.freeze(config);
+  return Object.freeze(result);
 }
 
 export function getBrainEndpoint(
@@ -369,7 +330,7 @@ export function getBrainEndpoint(
 ) {
   if (!config || !config.backend) {
     throw new BrainConfigError(
-      "A valid Brain configuration is required."
+      "Valid Brain configuration is required."
     );
   }
 
@@ -378,21 +339,19 @@ export function getBrainEndpoint(
     health: config.backend.healthEndpoint,
   };
 
-  const path = paths[endpoint];
-
-  if (!path) {
+  if (!Object.hasOwn(paths, endpoint)) {
     throw new BrainConfigError(
-      `Unknown Brain endpoint: ${endpoint}`
+      `Unknown endpoint: ${endpoint}`
     );
   }
 
-  return `${config.backend.baseUrl}${path}`;
+  return `${config.backend.baseUrl}${paths[endpoint]}`;
 }
 
 export function getPublicBrainConfig(config) {
   if (!config || !config.backend) {
     throw new BrainConfigError(
-      "A valid Brain configuration is required."
+      "Valid Brain configuration is required."
     );
   }
 
