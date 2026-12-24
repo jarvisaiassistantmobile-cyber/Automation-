@@ -1,0 +1,20 @@
+
+{
+  "name": "jarvis-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JARVIS Central AI Brain and Automation System",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:brain": "node --test test/ai-brain",
+    "check:contracts": "node --check src/core/ai-brain/brain-contracts.mjs",
+    "check:config": "node --check src/core/ai-brain/brain-config.mjs",
+    "check:memory": "node --check src/core/ai-brain/conversation-memory.mjs",
+    "check:context": "node --check src/core/ai-brain/context-builder.mjs",
+    "check:intent": "node --check src/core/ai-brain/intent-classifier.mjs"
+  }
+}
