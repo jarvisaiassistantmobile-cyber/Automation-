@@ -1,0 +1,427 @@
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  createBrainConfig,
+} from "../../src/core/ai-brain/brain-config.mjs";
+
+import {
+  ConversationMemory,
+} from "../../src/core/ai-brain/conversation-memory.mjs";
+
+import {
+  ContextBuilder,
+} from "../../src/core/ai-brain/context-builder.mjs";
+
+import {
+  createReasoningEngine,
+} from "../../src/core/ai-brain/reasoning-engine.mjs";
+
+import {
+  createBrainOrchestrator,
+} from "../../src/core/ai-brain/brain-orchestrator.mjs";
+
+import {
+  BackendClientError,
+} from "../../src/core/ai-brain/backend-client.mjs";
+
+
+function createTestSystem(options = {}) {
+  const config = createBrainConfig();
+
+  const memory = new ConversationMemory({
+    config,
+  });
+
+  const contextBuilder = new ContextBuilder({
+    config,
+    memory,
+  });
+
+  let backendCalls = 0;
+  const capturedRequests = [];
+
+  const backendClient = {
+    async sendMessage(input) {
+      backendCalls++;
+
+      if (options.backendError) {
+        throw options.backendError;
+      }
+
+      return {
+        ok: true,
+        reply:
+          options.backendReply ??
+          "JARVIS AI Brain test response.",
+        status: 200,
+        requestId: "test-backend-request",
+      };
+    },
+  };
+
+  const classifier = {
+    classify(request) {
+      if (options.classificationError) {
+        throw options.classificationError;
+      }
+
+      return {
+        type: options.intentType ?? "QUESTION",
+        goal: request.originalMessage,
+        entities: [],
+        constraints: [],
+        assumptions: [],
+        uncertainty: [],
+        clarificationRequired:
+          options.clarificationRequired ?? false,
+      };
+    },
+  };
+
+  const reasoningEngine = createReasoningEngine({
+    config,
+    classifier,
+    backendClient,
+  });
+
+  const reasoningSpy = {
+    async reason(request, backendOptions) {
+      capturedRequests.push(request);
+
+      if (options.invalidReasoningResponse) {
+        return {
+          status: "COMPLETED",
+          message: "   ",
+          intent: null,
+          backendUsed: false,
+          actionExecuted: false,
+        };
+      }
+
+      return reasoningEngine.reason(
+        request,
+        backendOptions
+      );
+    },
+  };
+
+  const orchestrator = createBrainOrchestrator({
+    config,
+    contextBuilder,
+    reasoningEngine: reasoningSpy,
+  });
+
+  return {
+    config,
+    memory,
+    contextBuilder,
+    backendClient,
+    orchestrator,
+    capturedRequests,
+    getBackendCalls: () => backendCalls,
+  };
+}
+
+
+test(
+  "Brain Orchestrator completes a valid request",
+  async () => {
+    const system = createTestSystem();
+
+    const response = await system.orchestrator.process({
+      message: "How does JARVIS work?",
+      language: "ENGLISH",
+      source: "TEXT",
+    });
+
+    assert.equal(response.status, "COMPLETED");
+
+    assert.equal(
+      response.message,
+      "JARVIS AI Brain test response."
+    );
+
+    assert.equal(
+      response.intent.type,
+      "QUESTION"
+    );
+
+    assert.equal(
+      response.metadata.backendUsed,
+      true
+    );
+
+    assert.equal(
+      response.metadata.actionExecuted,
+      false
+    );
+
+    assert.equal(system.getBackendCalls(), 1);
+  }
+);
+
+
+test(
+  "Brain Orchestrator reuses conversation history",
+  async () => {
+    const system = createTestSystem();
+
+    const sessionId = "test-session-history";
+
+    const firstResponse =
+      await system.orchestrator.process({
+        message: "Hello JARVIS",
+        language: "ENGLISH",
+        sessionId,
+      });
+
+    assert.equal(
+      firstResponse.status,
+      "COMPLETED"
+    );
+
+    const secondResponse =
+      await system.orchestrator.process({
+        message: "Tell me more",
+        language: "ENGLISH",
+        sessionId,
+      });
+
+    assert.equal(
+      secondResponse.status,
+      "COMPLETED"
+    );
+
+    assert.equal(
+      system.capturedRequests.length,
+      2
+    );
+
+    const secondRequest =
+      system.capturedRequests[1];
+
+    assert.equal(
+      secondRequest.context.history.length,
+      2
+    );
+
+    assert.equal(
+      secondRequest.context.history[0].role,
+      "user"
+    );
+
+    assert.equal(
+      secondRequest.context.history[0].content,
+      "Hello JARVIS"
+    );
+
+    assert.equal(
+      secondRequest.context.history[1].role,
+      "assistant"
+    );
+
+    assert.equal(
+      secondRequest.context.history[1].content,
+      "JARVIS AI Brain test response."
+    );
+  }
+);
+
+
+test(
+  "Brain Orchestrator handles clarification without calling backend",
+  async () => {
+    const system = createTestSystem({
+      intentType: "UNKNOWN",
+      clarificationRequired: true,
+    });
+
+    const response =
+      await system.orchestrator.process({
+        message: "Do something",
+        language: "ENGLISH",
+      });
+
+    assert.equal(
+      response.status,
+      "NEEDS_CLARIFICATION"
+    );
+
+    assert.equal(
+      response.clarification.required,
+      true
+    );
+
+    assert.equal(
+      response.metadata.backendUsed,
+      false
+    );
+
+    assert.equal(
+      system.getBackendCalls(),
+      0
+    );
+  }
+);
+
+
+test(
+  "Brain Orchestrator converts backend failures into safe error responses",
+  async () => {
+    const backendError = new BackendClientError(
+      "Test backend unavailable.",
+      "BRAIN_BACKEND_UNAVAILABLE",
+      {},
+      true
+    );
+
+    const system = createTestSystem({
+      backendError,
+    });
+
+    const response =
+      await system.orchestrator.process({
+        message: "Explain artificial intelligence",
+        language: "ENGLISH",
+      });
+
+    assert.equal(response.status, "FAILED");
+
+    assert.equal(
+      response.error.code,
+      "BACKEND_REASONING_FAILED"
+    );
+
+    assert.equal(
+      response.error.retryable,
+      true
+    );
+
+    assert.equal(
+      response.error.message,
+      "JARVIS AI Brain could not complete this request."
+    );
+  }
+);
+
+
+test(
+  "Brain Orchestrator rejects an empty message",
+  async () => {
+    const system = createTestSystem();
+
+    const response =
+      await system.orchestrator.process({
+        message: "   ",
+      });
+
+    assert.equal(response.status, "FAILED");
+
+    assert.equal(
+      response.error.code,
+      "BRAIN_EMPTY_MESSAGE"
+    );
+
+    assert.equal(
+      system.getBackendCalls(),
+      0
+    );
+  }
+);
+
+
+test(
+  "Brain Orchestrator rejects an invalid reasoning response",
+  async () => {
+    const system = createTestSystem({
+      invalidReasoningResponse: true,
+    });
+
+    const response =
+      await system.orchestrator.process({
+        message: "Explain JARVIS",
+        language: "ENGLISH",
+      });
+
+    assert.equal(response.status, "FAILED");
+
+    assert.equal(
+      response.error.code,
+      "BRAIN_INVALID_RESPONSE"
+    );
+  }
+);
+
+
+test(
+  "Brain Orchestrator stores assistant responses in conversation memory",
+  async () => {
+    const system = createTestSystem();
+
+    const sessionId = "test-session-memory";
+
+    await system.orchestrator.process({
+      message: "Hello JARVIS",
+      language: "ENGLISH",
+      sessionId,
+    });
+
+    const history =
+      system.memory.getHistory(sessionId);
+
+    assert.equal(history.length, 2);
+
+    assert.equal(
+      history[0].role,
+      "user"
+    );
+
+    assert.equal(
+      history[0].content,
+      "Hello JARVIS"
+    );
+
+    assert.equal(
+      history[1].role,
+      "assistant"
+    );
+
+    assert.equal(
+      history[1].content,
+      "JARVIS AI Brain test response."
+    );
+  }
+);
+
+
+test(
+  "Brain Orchestrator never executes device actions directly",
+  async () => {
+    const system = createTestSystem({
+      intentType: "DEVICE_CONTROL",
+    });
+
+    const response =
+      await system.orchestrator.process({
+        message: "Turn on Wi-Fi",
+        language: "ENGLISH",
+      });
+
+    assert.equal(
+      response.status,
+      "COMPLETED"
+    );
+
+    assert.equal(
+      response.metadata.actionExecuted,
+      false
+    );
+
+    assert.equal(
+      response.intent.type,
+      "DEVICE_CONTROL"
+    );
+  }
+);
