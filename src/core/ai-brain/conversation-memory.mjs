@@ -1,11 +1,19 @@
 
-import { brainConfig } from "./brain-config.mjs";
+/**
+ * JARVIS AI BRAIN
+ * FILE 03: CONVERSATION MEMORY
+ *
+ * Runtime conversation storage.
+ * Uses File 01 contracts and File 02 configuration.
+ */
 
-export const MEMORY_ROLES = Object.freeze({
-  USER: "user",
-  ASSISTANT: "assistant",
-  SYSTEM: "system",
-});
+import {
+  MEMORY_ROLES,
+} from "./brain-contracts.mjs";
+
+import {
+  brainConfig,
+} from "./brain-config.mjs";
 
 export class ConversationMemoryError extends Error {
   constructor(message, code = "MEMORY_ERROR", details = {}) {
@@ -24,7 +32,7 @@ function createId() {
     return globalThis.crypto.randomUUID();
   }
 
-  return `session-${Date.now()}-${Math.random()
+  return `jarvis-memory-${Date.now()}-${Math.random()
     .toString(36)
     .slice(2)}`;
 }
@@ -36,7 +44,7 @@ function validateSessionId(sessionId) {
     sessionId.length > 200
   ) {
     throw new ConversationMemoryError(
-      "A valid sessionId is required.",
+      "A valid session ID is required.",
       "INVALID_SESSION_ID"
     );
   }
@@ -46,7 +54,7 @@ function validateSessionId(sessionId) {
 
 function validateMessage(message, maxLength) {
   if (
-    message === null ||
+    !message ||
     typeof message !== "object" ||
     Array.isArray(message)
   ) {
@@ -56,37 +64,38 @@ function validateMessage(message, maxLength) {
     );
   }
 
-  const { role, content } = message;
-
-  if (!Object.values(MEMORY_ROLES).includes(role)) {
+  if (!MEMORY_ROLES.includes(message.role)) {
     throw new ConversationMemoryError(
-      "Message role must be user, assistant, or system.",
+      "Message role must be user or assistant.",
       "INVALID_MESSAGE_ROLE",
-      { role }
+      { role: message.role }
     );
   }
 
   if (
-    typeof content !== "string" ||
-    content.trim().length === 0
+    typeof message.content !== "string" ||
+    message.content.trim().length === 0
   ) {
     throw new ConversationMemoryError(
-      "Message content must be a non-empty string.",
+      "Message content cannot be empty.",
       "INVALID_MESSAGE_CONTENT"
     );
   }
 
-  if (content.length > maxLength) {
+  if (message.content.length > maxLength) {
     throw new ConversationMemoryError(
-      `Message exceeds maximum length of ${maxLength}.`,
+      "Message exceeds the configured maximum length.",
       "MESSAGE_TOO_LONG",
-      { maxLength, actualLength: content.length }
+      {
+        maximum: maxLength,
+        actual: message.content.length,
+      }
     );
   }
 
   return {
-    role,
-    content,
+    role: message.role,
+    content: message.content,
   };
 }
 
@@ -122,10 +131,12 @@ export class ConversationMemory {
       );
     }
 
-    this.maxMessages = options.maxMessages ??
+    this.maxMessages =
+      options.maxMessages ??
       config.limits.maxHistoryMessages;
 
-    this.maxMessageLength = options.maxMessageLength ??
+    this.maxMessageLength =
+      options.maxMessageLength ??
       config.limits.maxHistoryMessageLength;
 
     if (
@@ -149,6 +160,7 @@ export class ConversationMemory {
     }
 
     this.clock = options.clock ?? (() => new Date());
+    this.sessions = new Map();
 
     if (typeof this.clock !== "function") {
       throw new ConversationMemoryError(
@@ -156,23 +168,22 @@ export class ConversationMemory {
         "INVALID_CLOCK"
       );
     }
-
-    this.sessions = new Map();
   }
 
-  getSession(sessionId) {
-    const id = validateSessionId(sessionId);
-    const session = this.sessions.get(id);
+  getTimestamp() {
+    const value = this.clock();
+    const date = value instanceof Date
+      ? value
+      : new Date(value);
 
-    if (!session) {
+    if (Number.isNaN(date.getTime())) {
       throw new ConversationMemoryError(
-        `Session not found: ${id}`,
-        "SESSION_NOT_FOUND",
-        { sessionId: id }
+        "Invalid timestamp returned by clock.",
+        "INVALID_TIMESTAMP"
       );
     }
 
-    return session;
+    return date.toISOString();
   }
 
   createSession(sessionId = createId()) {
@@ -180,18 +191,18 @@ export class ConversationMemory {
 
     if (this.sessions.has(id)) {
       throw new ConversationMemoryError(
-        `Session already exists: ${id}`,
+        "Session already exists.",
         "SESSION_ALREADY_EXISTS",
         { sessionId: id }
       );
     }
 
-    const now = this.getTimestamp();
+    const timestamp = this.getTimestamp();
 
     const session = {
       sessionId: id,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: timestamp,
+      updatedAt: timestamp,
       messages: [],
     };
 
@@ -200,21 +211,24 @@ export class ConversationMemory {
     return cloneSession(session);
   }
 
-  getTimestamp() {
-    const value = this.clock();
+  hasSession(sessionId) {
+    const id = validateSessionId(sessionId);
+    return this.sessions.has(id);
+  }
 
-    const date = value instanceof Date
-      ? value
-      : new Date(value);
+  getSession(sessionId) {
+    const id = validateSessionId(sessionId);
+    const session = this.sessions.get(id);
 
-    if (Number.isNaN(date.getTime())) {
+    if (!session) {
       throw new ConversationMemoryError(
-        "Clock returned an invalid timestamp.",
-        "INVALID_TIMESTAMP"
+        "Conversation session not found.",
+        "SESSION_NOT_FOUND",
+        { sessionId: id }
       );
     }
 
-    return date.toISOString();
+    return session;
   }
 
   appendMessage(sessionId, message) {
@@ -250,7 +264,6 @@ export class ConversationMemory {
 
   getHistory(sessionId, options = {}) {
     const session = this.getSession(sessionId);
-
     const limit = options.limit ?? this.maxMessages;
 
     if (
@@ -268,7 +281,10 @@ export class ConversationMemory {
       : session.messages.slice(-limit);
 
     return Object.freeze(
-      messages.map(cloneMessage)
+      messages.map((message) => ({
+        role: message.role,
+        content: message.content,
+      })).map((message) => Object.freeze(message))
     );
   }
 
@@ -286,11 +302,6 @@ export class ConversationMemory {
 
   getSessionSnapshot(sessionId) {
     return cloneSession(this.getSession(sessionId));
-  }
-
-  hasSession(sessionId) {
-    const id = validateSessionId(sessionId);
-    return this.sessions.has(id);
   }
 
   listSessions() {
@@ -317,18 +328,12 @@ export class ConversationMemory {
 
   deleteSession(sessionId) {
     const id = validateSessionId(sessionId);
-
-    if (!this.sessions.has(id)) {
-      return false;
-    }
-
     return this.sessions.delete(id);
   }
 
   clearAll() {
     const count = this.sessions.size;
     this.sessions.clear();
-
     return count;
   }
 
