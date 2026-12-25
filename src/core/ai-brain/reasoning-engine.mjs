@@ -1,29 +1,34 @@
+
 /**
  * JARVIS AI BRAIN
- * FILE 07: CENTRAL REASONING ENGINE
+ * FILE 07: REASONING ENGINE + UNCERTAINTY ANALYZER
  *
  * CONNECTS:
- * File 01 - Brain Contracts
- * File 02 - Brain Configuration
- * File 03 - Conversation Memory
- * File 04 - Context Builder
- * File 05 - Intent Classifier
- * File 06 - Backend Client
- * File 08 - Brain Orchestrator
+ * 01 - Brain Contracts
+ * 02 - Brain Configuration
+ * 03 - Conversation Memory (through Context)
+ * 04 - Context Builder
+ * 05 - Intent Classifier
+ * 06 - Backend Client
+ * 07 - Uncertainty Analysis
+ * 08 - Brain Orchestrator
+ * 09 - Assumption Detector
+ * 10 - Strategy Recommender
  *
  * RESPONSIBILITIES:
  * 1. Validate reasoning requests.
  * 2. Preserve conversation context.
  * 3. Identify user intent.
- * 4. Detect clarification requirements.
- * 5. Send complete requests to the backend.
- * 6. Validate AI responses.
- * 7. Return standardized reasoning results.
+ * 4. Detect missing information and uncertainty.
+ * 5. Recommend a safe processing strategy.
+ * 6. Ask clarification questions when necessary.
+ * 7. Send complete requests to the backend.
+ * 8. Validate AI responses.
+ * 9. Return standardized reasoning results.
  *
  * SECURITY:
- * This module does not execute device actions.
- * Device execution requires a separate permission
- * and action-dispatching system.
+ * This module never executes device actions.
+ * Uncertain requests must not be executed.
  */
 
 import {
@@ -34,6 +39,7 @@ import {
   SUPPORTED_LANGUAGES,
   INPUT_SOURCES,
   MEMORY_ROLES,
+  INTENT_TYPES,
 } from "./brain-contracts.mjs";
 
 import {
@@ -45,6 +51,16 @@ import {
   backendClient,
   BackendClientError,
 } from "./backend-client.mjs";
+
+import {
+  assumptionDetector,
+  AssumptionDetectorError,
+} from "./assumption-detector.mjs";
+
+import {
+  strategyRecommender,
+  StrategyRecommenderError,
+} from "./strategy-recommender.mjs";
 
 
 /* -----------------------------------------
@@ -246,7 +262,9 @@ function normalizeRequest(input, config) {
     );
   }
 
-  const originalMessage = message.trim();
+  const originalMessage = message
+    .normalize("NFC")
+    .trim();
 
   if (
     originalMessage.length >
@@ -261,9 +279,6 @@ function normalizeRequest(input, config) {
       }
     );
   }
-
-
-  /* LANGUAGE */
 
   const language =
     input.language ??
@@ -280,9 +295,6 @@ function normalizeRequest(input, config) {
     );
   }
 
-
-  /* INPUT SOURCE */
-
   const source =
     input.source ?? "TEXT";
 
@@ -293,9 +305,6 @@ function normalizeRequest(input, config) {
       { source }
     );
   }
-
-
-  /* SESSION ID */
 
   const sessionId =
     input.sessionId ?? null;
@@ -313,9 +322,6 @@ function normalizeRequest(input, config) {
     );
   }
 
-
-  /* REQUEST ID */
-
   const requestId =
     input.requestId ?? null;
 
@@ -332,14 +338,10 @@ function normalizeRequest(input, config) {
     );
   }
 
-
-  /* CONTEXT */
-
   const context = normalizeContext(
     input.context,
     config
   );
-
 
   return Object.freeze({
     requestId,
@@ -359,7 +361,7 @@ function normalizeRequest(input, config) {
 function validateIntent(intent) {
   if (
     !isPlainObject(intent) ||
-    !isNonEmptyString(intent.type) ||
+    !INTENT_TYPES.includes(intent.type) ||
     !isNonEmptyString(intent.goal) ||
     typeof intent.clarificationRequired !== "boolean"
   ) {
@@ -374,48 +376,201 @@ function validateIntent(intent) {
 
 
 /* -----------------------------------------
+   UNCERTAINTY ANALYZER
+----------------------------------------- */
+
+/**
+ * This is a deterministic heuristic assessment.
+ * It is not a calibrated AI probability.
+ */
+
+function analyzeUncertainty(
+  request,
+  intent,
+  assumptionResult
+) {
+  const reasons = [];
+
+  const questions = [];
+
+  const assumptions =
+    assumptionResult.assumptions ?? [];
+
+  if (intent.type === "UNKNOWN") {
+    reasons.push(
+      "The user's primary intent is not confidently identified."
+    );
+  }
+
+  if (
+    Array.isArray(intent.uncertainty) &&
+    intent.uncertainty.length > 0
+  ) {
+    reasons.push(
+      ...intent.uncertainty
+    );
+  }
+
+  if (assumptions.length > 0) {
+    reasons.push(
+      "The request may be missing required information."
+    );
+  }
+
+  for (const item of assumptions) {
+    if (
+      isPlainObject(item) &&
+      isNonEmptyString(item.question)
+    ) {
+      questions.push(item.question);
+    }
+  }
+
+  const clarificationRequired =
+    intent.clarificationRequired === true ||
+    assumptionResult.clarificationRequired === true;
+
+  let confidenceBand = "HIGH";
+
+  if (intent.type === "UNKNOWN") {
+    confidenceBand = "LOW";
+  } else if (
+    clarificationRequired ||
+    reasons.length > 0
+  ) {
+    confidenceBand = "LOW";
+  }
+
+  return Object.freeze({
+    analyzed: true,
+
+    method: "DETERMINISTIC_HEURISTIC",
+
+    confidenceBand,
+
+    clarificationRequired,
+
+    reasons: Object.freeze([
+      ...new Set(reasons),
+    ]),
+
+    questions: Object.freeze([
+      ...new Set(questions),
+    ]),
+
+    assumptions: Object.freeze([
+      ...assumptions,
+    ]),
+
+    sessionId: request.sessionId,
+
+    requestId: request.requestId,
+  });
+}
+
+
+/* -----------------------------------------
+   STRATEGY SELECTION
+----------------------------------------- */
+
+function selectStrategy(
+  intent,
+  uncertainty,
+  assumptions,
+  recommender
+) {
+  try {
+    return recommender.recommend({
+      intent,
+
+      assumptions,
+
+      uncertainty: [
+        ...uncertainty.reasons,
+      ],
+    });
+
+  } catch (error) {
+    if (
+      error instanceof StrategyRecommenderError
+    ) {
+      throw new ReasoningEngineError(
+        error.message,
+        "STRATEGY_SELECTION_FAILED",
+        {
+          originalCode: error.code,
+        }
+      );
+    }
+
+    throw error;
+  }
+}
+
+
+/* -----------------------------------------
    CLARIFICATION RESPONSE
 ----------------------------------------- */
 
 function createClarificationResult(
   request,
-  intent
+  intent,
+  uncertainty,
+  strategy
 ) {
   const messages = {
     TELUGU:
-      "మీ అభ్యర్థనను పూర్తిగా అర్థం చేసుకోవడానికి మరికొన్ని వివరాలు కావాలి. మీరు కోరుకున్న పనిని కొంచెం స్పష్టంగా వివరించగలరా?",
+      "మీ అభ్యర్థనను సరిగ్గా అర్థం చేసుకోవడానికి మరికొన్ని వివరాలు కావాలి.",
 
     ENGLISH:
-      "I need a little more information to understand your request correctly. Could you please clarify what you want me to do?",
+      "I need a little more information to understand your request correctly.",
 
     MIXED_TE_EN:
-      "మీ request పూర్తిగా understand చేసుకోవడానికి మరికొన్ని details కావాలి. మీరు ఏ పని చేయాలనుకుంటున్నారో కొంచెం clear గా చెప్పగలరా?",
+      "మీ request సరిగ్గా understand చేసుకోవడానికి మరికొన్ని details కావాలి.",
 
     UNKNOWN:
       "మీ అభ్యర్థనను మరింత స్పష్టంగా వివరించగలరా?",
   };
 
+  const questions =
+    uncertainty.questions.length > 0
+      ? uncertainty.questions
+      : [
+          request.language === "TELUGU"
+            ? "మీరు కోరుకున్న పనిని కొంచెం స్పష్టంగా వివరించగలరా?"
+            : "Could you clarify exactly what you want me to do?",
+        ];
+
   return Object.freeze({
     requestId: request.requestId,
+
     sessionId: request.sessionId,
 
     status: "NEEDS_CLARIFICATION",
 
     intent,
 
-    message:
-      messages[request.language] ??
-      messages.UNKNOWN,
+    message: [
+      messages[request.language] ?? messages.UNKNOWN,
+      ...questions,
+    ].join("\n"),
 
     clarification: Object.freeze({
       required: true,
-      reason: "INTENT_NOT_CONFIDENTLY_IDENTIFIED",
+      reason: "UNCERTAINTY_DETECTED",
+      questions: Object.freeze([...questions]),
+      uncertaintyLevel: uncertainty.confidenceBand,
     }),
+
+    uncertainty,
+
+    strategy,
 
     contextMessages:
       request.context.history.length,
 
     backendUsed: false,
+
     backendStatus: null,
 
     actionExecuted: false,
@@ -438,13 +593,13 @@ export class ReasoningEngine {
     this.backend =
       options.backendClient ?? backendClient;
 
+    this.assumptions =
+      options.assumptionDetector ?? assumptionDetector;
 
-    /* CONFIG */
+    this.recommender =
+      options.strategyRecommender ?? strategyRecommender;
 
     validateConfig(this.config);
-
-
-    /* INTENT CLASSIFIER */
 
     if (
       !this.classifier ||
@@ -456,9 +611,6 @@ export class ReasoningEngine {
       );
     }
 
-
-    /* BACKEND CLIENT */
-
     if (
       !this.backend ||
       typeof this.backend.sendMessage !== "function"
@@ -466,6 +618,26 @@ export class ReasoningEngine {
       throw new ReasoningEngineError(
         "Valid Backend Client is required.",
         "INVALID_BACKEND_CLIENT"
+      );
+    }
+
+    if (
+      !this.assumptions ||
+      typeof this.assumptions.analyze !== "function"
+    ) {
+      throw new ReasoningEngineError(
+        "Valid Assumption Detector is required.",
+        "INVALID_ASSUMPTION_DETECTOR"
+      );
+    }
+
+    if (
+      !this.recommender ||
+      typeof this.recommender.recommend !== "function"
+    ) {
+      throw new ReasoningEngineError(
+        "Valid Strategy Recommender is required.",
+        "INVALID_STRATEGY_RECOMMENDER"
       );
     }
   }
@@ -520,17 +692,70 @@ export class ReasoningEngine {
       throw error;
     }
 
-    const validatedIntent = validateIntent(
-      intent
+    const validatedIntent = validateIntent(intent);
+
+    let assumptionResult;
+
+    try {
+      assumptionResult = this.assumptions.analyze({
+        message: request.originalMessage,
+        language: request.language,
+      });
+
+    } catch (error) {
+      if (error instanceof AssumptionDetectorError) {
+        throw new ReasoningEngineError(
+          error.message,
+          "ASSUMPTION_ANALYSIS_FAILED",
+          {
+            originalCode: error.code,
+          }
+        );
+      }
+
+      throw error;
+    }
+
+    if (
+      !isPlainObject(assumptionResult) ||
+      !Array.isArray(assumptionResult.assumptions) ||
+      typeof assumptionResult.clarificationRequired !== "boolean"
+    ) {
+      throw new ReasoningEngineError(
+        "Assumption Detector returned an invalid result.",
+        "INVALID_ASSUMPTION_RESULT"
+      );
+    }
+
+    const uncertainty = analyzeUncertainty(
+      request,
+      validatedIntent,
+      assumptionResult
     );
+
+    const strategy = selectStrategy(
+      validatedIntent,
+      uncertainty,
+      assumptionResult.assumptions,
+      this.recommender
+    );
+
+    const clarificationRequired =
+      uncertainty.clarificationRequired ||
+      strategy.clarificationRequired === true;
 
     return Object.freeze({
       request,
 
       intent: validatedIntent,
 
-      clarificationRequired:
-        validatedIntent.clarificationRequired,
+      assumptions: assumptionResult,
+
+      uncertainty,
+
+      strategy,
+
+      clarificationRequired,
     });
   }
 
@@ -552,21 +777,25 @@ export class ReasoningEngine {
     const {
       request,
       intent,
+      uncertainty,
+      strategy,
       clarificationRequired,
     } = analysis;
 
 
-    /* STEP 1: CLARIFICATION */
+    /* STEP 1: STOP IF UNCERTAIN */
 
     if (clarificationRequired) {
       return createClarificationResult(
         request,
-        intent
+        intent,
+        uncertainty,
+        strategy
       );
     }
 
 
-    /* STEP 2: SEND COMPLETE REQUEST TO BACKEND */
+    /* STEP 2: BACKEND REQUEST */
 
     try {
       const backendResult =
@@ -607,7 +836,7 @@ export class ReasoningEngine {
       }
 
 
-      /* STEP 4: BUILD STANDARD RESULT */
+      /* STEP 4: STANDARD RESULT */
 
       return Object.freeze({
         requestId:
@@ -626,7 +855,12 @@ export class ReasoningEngine {
         clarification: Object.freeze({
           required: false,
           reason: null,
+          questions: Object.freeze([]),
         }),
+
+        uncertainty,
+
+        strategy,
 
         contextMessages:
           request.context.history.length,
@@ -641,14 +875,9 @@ export class ReasoningEngine {
 
     } catch (error) {
 
-      /* PRESERVE REASONING ERRORS */
-
       if (error instanceof ReasoningEngineError) {
         throw error;
       }
-
-
-      /* CONVERT BACKEND ERRORS */
 
       if (error instanceof BackendClientError) {
         throw new ReasoningEngineError(
@@ -661,9 +890,6 @@ export class ReasoningEngine {
           error.retryable
         );
       }
-
-
-      /* UNKNOWN ERRORS */
 
       throw new ReasoningEngineError(
         "Unexpected reasoning failure.",
