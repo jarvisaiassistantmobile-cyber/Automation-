@@ -7,11 +7,12 @@
  * File 01 - Brain Contracts
  * File 02 - Brain Configuration
  *
- * Backend contract verified from existing script.js:
+ * API contract:
  * POST /chat
  * Request:  { "message": "..." }
  * Response: { "reply": "..." }
  *
+ * Security:
  * API credentials must remain on the backend.
  */
 
@@ -33,7 +34,6 @@ export class BackendClientError extends Error {
     retryable = false
   ) {
     super(message);
-
     this.name = "BackendClientError";
     this.code = code;
     this.details = details;
@@ -59,7 +59,8 @@ function validateConfig(config) {
     config.backend.requestTimeoutMs < 1 ||
     !Number.isSafeInteger(
       config.limits.maxMessageLength
-    )
+    ) ||
+    config.limits.maxMessageLength < 1
   ) {
     throw new BackendClientError(
       "Valid Brain configuration is required.",
@@ -142,8 +143,7 @@ export class BackendClient {
     validateConfig(this.config);
 
     this.fetchImpl =
-      options.fetchImpl ??
-      globalThis.fetch;
+      options.fetchImpl ?? globalThis.fetch;
 
     if (typeof this.fetchImpl !== "function") {
       throw new BackendClientError(
@@ -218,9 +218,7 @@ export class BackendClient {
         throw new BackendClientError(
           backendMessage,
           "BACKEND_HTTP_ERROR",
-          {
-            status: response.status,
-          },
+          { status: response.status },
           [429, 502, 503, 504].includes(
             response.status
           )
@@ -286,9 +284,7 @@ export class BackendClient {
       throw new BackendClientError(
         "Backend response does not contain a valid reply.",
         ERROR_CODES.INVALID_RESPONSE,
-        {
-          status: result.status,
-        }
+        { status: result.status }
       );
     }
 
@@ -296,8 +292,7 @@ export class BackendClient {
       ok: true,
       reply: reply.trim(),
       status: result.status,
-      requestId:
-        result.data.requestId ?? null,
+      requestId: result.data.requestId ?? null,
     });
   }
 
