@@ -1,26 +1,31 @@
+
 "use strict";
 
 /*
  * JARVIS HELMET HUD
- * Gemini AI connected frontend
+ * CENTRAL AI BRAIN INTEGRATION
  *
- * Backend:
- * https://jarvis-gemini-backend.comeing127.workers.dev
+ * Main connection:
+ * HUD -> Central Brain -> Orchestrator
+ *      -> Context Builder -> Reasoning Engine
+ *      -> Backend Client
  *
- * API key must remain on the backend.
+ * This file does not directly call the AI backend.
  */
 
 (() => {
-  const API_URL =
-    "https://jarvis-gemini-backend.comeing127.workers.dev/chat";
-
   const $ = (id) => document.getElementById(id);
+
+  const BRAIN_ENTRY = "./src/core/ai-brain/index.mjs";
 
   const state = {
     active: false,
     speechEnabled: true,
     commandCount: 0,
-    requestInProgress: false
+    requestInProgress: false,
+    brainModule: null,
+    brainLoading: null,
+    sessionId: null
   };
 
   const el = {
@@ -77,17 +82,19 @@
 
   function updateClock() {
     const now = new Date();
+
     setText(el.liveTime, timeFormatter.format(now));
     setText(el.liveDate, dateFormatter.format(now));
   }
 
   function addMessage(sender, message) {
     if (!el.conversation) {
-      console.warn("Conversation container is missing.");
+      console.warn("JARVIS: Conversation container missing.");
       return;
     }
 
     const wrapper = document.createElement("div");
+
     wrapper.className =
       sender === "JARVIS"
         ? "jarvis-message"
@@ -125,8 +132,9 @@
       utterance.pitch = 0.9;
 
       window.speechSynthesis.speak(utterance);
+
     } catch (error) {
-      console.warn("Speech output unavailable:", error);
+      console.warn("JARVIS speech error:", error);
     }
   }
 
@@ -188,12 +196,14 @@
     );
 
     setText(el.festivalName, "Calendar integration pending");
+
     setText(
       el.festivalDetails,
       "Festival information requires a calendar data source."
     );
 
     setText(el.eventCount, "Events: Not connected");
+
     setText(
       el.eventDetails,
       "Reminder and calendar integration pending."
@@ -206,79 +216,156 @@
     setText(el.microphoneStatus, "VOICE: NOT CONNECTED");
     setText(el.listeningStatus, "LISTENING: OFF");
 
-    setText(el.brainStatus, "GEMINI CONNECTION: NOT TESTED");
+    setText(el.brainStatus, "CENTRAL BRAIN: LOADING");
   }
 
-  async function askGemini(message) {
-    const controller = new AbortController();
-
-    const timeout = window.setTimeout(() => {
-      controller.abort();
-    }, 30000);
+  function getSessionId() {
+    if (state.sessionId) {
+      return state.sessionId;
+    }
 
     try {
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          message: message
-        }),
-        signal: controller.signal
-      });
+      let saved = sessionStorage.getItem(
+        "jarvis_brain_session_id"
+      );
 
-      const rawText = await response.text();
+      if (!saved) {
+        saved =
+          "jarvis-session-" +
+          Date.now() +
+          "-" +
+          Math.random().toString(36).slice(2);
 
-      let data;
-
-      try {
-        data = JSON.parse(rawText);
-      } catch {
-        throw new Error(
-          "Backend returned an invalid JSON response."
+        sessionStorage.setItem(
+          "jarvis_brain_session_id",
+          saved
         );
       }
 
-      if (!response.ok) {
-        const backendMessage =
-          data.error ||
-          data.message ||
-          `Backend HTTP error ${response.status}`;
-
-        throw new Error(backendMessage);
-      }
-
-      if (
-        !data ||
-        typeof data.reply !== "string" ||
-        !data.reply.trim()
-      ) {
-        throw new Error(
-          "Backend response does not contain a valid reply."
-        );
-      }
-
-      return data.reply.trim();
+      state.sessionId = saved;
 
     } catch (error) {
-      if (error.name === "AbortError") {
-        throw new Error(
-          "Gemini request timed out. Please try again."
-        );
-      }
+      console.warn(
+        "JARVIS: Session storage unavailable.",
+        error
+      );
 
-      if (error instanceof TypeError) {
-        throw new Error(
-          "Backend connection failed. Check network and Worker CORS settings."
-        );
-      }
-
-      throw error;
-
-    } finally {
-      window.clearTimeout(timeout);
+      state.sessionId =
+        "jarvis-session-" + Date.now();
     }
+
+    return state.sessionId;
+  }
+
+  function detectLanguage(message) {
+    const hasTelugu =
+      /[\u0C00-\u0C7F]/.test(message);
+
+    const hasEnglish =
+      /[a-zA-Z]/.test(message);
+
+    if (hasTelugu && hasEnglish) {
+      return "MIXED_TE_EN";
+    }
+
+    if (hasTelugu) {
+      return "TELUGU";
+    }
+
+    if (hasEnglish) {
+      return "ENGLISH";
+    }
+
+    return "UNKNOWN";
+  }
+
+  async function loadCentralBrain() {
+    if (state.brainModule) {
+      return state.brainModule;
+    }
+
+    if (state.brainLoading) {
+      return state.brainLoading;
+    }
+
+    state.brainLoading = import(BRAIN_ENTRY)
+      .then((brain) => {
+        if (
+          typeof brain.processBrainMessage !== "function"
+        ) {
+          throw new Error(
+            "Central Brain public API is missing."
+          );
+        }
+
+        state.brainModule = brain;
+
+        setText(
+          el.brainStatus,
+          "CENTRAL BRAIN: MODULE LOADED"
+        );
+
+        console.info(
+          "JARVIS Central Brain loaded.",
+          brain.getBrainStatus?.()
+        );
+
+        return brain;
+      })
+      .catch((error) => {
+        state.brainLoading = null;
+
+        setText(
+          el.brainStatus,
+          "CENTRAL BRAIN: LOAD FAILED"
+        );
+
+        console.error(
+          "JARVIS Central Brain loading failed:",
+          error
+        );
+
+        throw error;
+      });
+
+    return state.brainLoading;
+  }
+
+  async function processWithCentralBrain(message) {
+    const brain = await loadCentralBrain();
+
+    const input = {
+      message,
+      language: detectLanguage(message),
+      source: "TEXT",
+      sessionId: getSessionId()
+    };
+
+    const result = await brain.processBrainMessage(input);
+
+    if (!result || typeof result !== "object") {
+      throw new Error(
+        "Central Brain returned an invalid response."
+      );
+    }
+
+    if (result.status === "FAILED") {
+      throw new Error(
+        result.error?.message ||
+        "Central Brain processing failed."
+      );
+    }
+
+    if (
+      typeof result.message !== "string" ||
+      !result.message.trim()
+    ) {
+      throw new Error(
+        "Central Brain response message is empty."
+      );
+    }
+
+    return result;
   }
 
   async function handleCommand(command) {
@@ -295,6 +382,7 @@
     }
 
     state.commandCount += 1;
+
     addMessage("YOU", cleanCommand);
 
     if (!state.active) {
@@ -312,45 +400,99 @@
         window.speechSynthesis.cancel();
       }
 
-      addMessage("JARVIS", "Voice output నిలిపివేశాను.");
+      addMessage(
+        "JARVIS",
+        "Voice output నిలిపివేశాను."
+      );
+
       return;
     }
 
     state.requestInProgress = true;
 
     setSystemStatus("PROCESSING");
-    setText(el.statusMessage, "CONTACTING GEMINI AI...");
-    setText(el.brainStatus, "GEMINI: PROCESSING");
-    setText(el.communicationStatus, "AI REQUEST ACTIVE");
+
+    setText(
+      el.statusMessage,
+      "CENTRAL AI BRAIN PROCESSING..."
+    );
+
+    setText(
+      el.brainStatus,
+      "CENTRAL BRAIN: PROCESSING"
+    );
+
+    setText(
+      el.communicationStatus,
+      "BRAIN REQUEST ACTIVE"
+    );
 
     if (el.commandInput) {
       el.commandInput.disabled = true;
     }
 
     try {
-      const reply = await askGemini(cleanCommand);
+      const result =
+        await processWithCentralBrain(cleanCommand);
 
-      addMessage("JARVIS", reply);
-      speak(reply);
+      addMessage("JARVIS", result.message);
+      speak(result.message);
 
       setSystemStatus("JARVIS ACTIVE");
-      setText(el.statusMessage, "GEMINI RESPONSE RECEIVED");
-      setText(el.brainStatus, "GEMINI: RESPONSE RECEIVED");
-      setText(el.communicationStatus, "AI CONNECTED");
+
+      setText(
+        el.statusMessage,
+        "CENTRAL BRAIN RESPONSE RECEIVED"
+      );
+
+      setText(
+        el.brainStatus,
+        "CENTRAL BRAIN: RESPONSE RECEIVED"
+      );
+
+      setText(
+        el.communicationStatus,
+        "CENTRAL BRAIN CONNECTED"
+      );
+
+      console.info(
+        "JARVIS Brain response:",
+        {
+          requestId: result.requestId,
+          status: result.status,
+          intent: result.intent,
+          metadata: result.metadata
+        }
+      );
 
     } catch (error) {
-      console.error("JARVIS Gemini error:", error);
+      console.error(
+        "JARVIS Central Brain error:",
+        error
+      );
 
       const errorMessage =
-        "క్షమించండి సర్. AI కనెక్షన్‌లో సమస్య వచ్చింది: " +
+        "క్షమించండి సర్. Central AI Brainలో సమస్య వచ్చింది: " +
         error.message;
 
       addMessage("JARVIS", errorMessage);
 
-      setSystemStatus("AI CONNECTION ERROR");
-      setText(el.statusMessage, "GEMINI REQUEST FAILED");
-      setText(el.brainStatus, "GEMINI: ERROR");
-      setText(el.communicationStatus, "BACKEND ERROR");
+      setSystemStatus("BRAIN CONNECTION ERROR");
+
+      setText(
+        el.statusMessage,
+        "CENTRAL BRAIN REQUEST FAILED"
+      );
+
+      setText(
+        el.brainStatus,
+        "CENTRAL BRAIN: ERROR"
+      );
+
+      setText(
+        el.communicationStatus,
+        "BRAIN ERROR"
+      );
 
     } finally {
       state.requestInProgress = false;
@@ -364,33 +506,42 @@
 
   function setupCommandForm() {
     if (!el.commandForm || !el.commandInput) {
-      console.error("Command form or input is missing.");
+      console.error(
+        "JARVIS: Command form or input is missing."
+      );
       return;
     }
 
-    el.commandForm.addEventListener("submit", (event) => {
-      event.preventDefault();
+    el.commandForm.addEventListener(
+      "submit",
+      (event) => {
+        event.preventDefault();
 
-      const command = el.commandInput.value.trim();
+        const command =
+          el.commandInput.value.trim();
 
-      if (!command) return;
+        if (!command) return;
 
-      el.commandInput.value = "";
+        el.commandInput.value = "";
 
-      handleCommand(command);
-    });
+        handleCommand(command);
+      }
+    );
   }
 
   function setupKeyboardWakeCommand() {
-    document.addEventListener("keydown", (event) => {
-      if (
-        event.ctrlKey &&
-        event.key.toLowerCase() === "j"
-      ) {
-        event.preventDefault();
-        activateHud();
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (
+          event.ctrlKey &&
+          event.key.toLowerCase() === "j"
+        ) {
+          event.preventDefault();
+          activateHud();
+        }
       }
-    });
+    );
   }
 
   function initialize() {
@@ -406,8 +557,26 @@
 
     setSystemStatus("SYSTEM STANDBY");
 
-    console.info("JARVIS HUD initialized.");
-    console.info("Gemini API endpoint configured:", API_URL);
+    /*
+     * Load the Brain at startup.
+     * Backend health is not assumed here.
+     */
+
+    loadCentralBrain().catch((error) => {
+      console.error(
+        "JARVIS startup Brain error:",
+        error
+      );
+    });
+
+    console.info(
+      "JARVIS HUD initialized."
+    );
+
+    console.info(
+      "Central Brain entry:",
+      BRAIN_ENTRY
+    );
   }
 
   if (document.readyState === "loading") {
