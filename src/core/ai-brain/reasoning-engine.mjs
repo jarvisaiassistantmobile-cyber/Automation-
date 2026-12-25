@@ -1,27 +1,29 @@
-
 /**
  * JARVIS AI BRAIN
- * FILE 07: REASONING ENGINE
+ * FILE 07: CENTRAL REASONING ENGINE
  *
- * Connects:
+ * CONNECTS:
  * File 01 - Brain Contracts
  * File 02 - Brain Configuration
- * File 03 - Conversation Memory (through Context)
- * File 04 - Context Builder (through Orchestrator)
+ * File 03 - Conversation Memory
+ * File 04 - Context Builder
  * File 05 - Intent Classifier
  * File 06 - Backend Client
+ * File 08 - Brain Orchestrator
  *
- * Responsibilities:
- * 1. Analyze user requests.
- * 2. Preserve session and conversation context.
+ * RESPONSIBILITIES:
+ * 1. Validate reasoning requests.
+ * 2. Preserve conversation context.
  * 3. Identify user intent.
- * 4. Detect requests requiring clarification.
- * 5. Obtain AI responses from the backend.
- * 6. Return structured reasoning results.
+ * 4. Detect clarification requirements.
+ * 5. Send complete requests to the backend.
+ * 6. Validate AI responses.
+ * 7. Return standardized reasoning results.
  *
  * SECURITY:
- * This module does not execute device actions,
- * authorize permissions, or run automations.
+ * This module does not execute device actions.
+ * Device execution requires a separate permission
+ * and action-dispatching system.
  */
 
 import {
@@ -45,6 +47,10 @@ import {
 } from "./backend-client.mjs";
 
 
+/* -----------------------------------------
+   ERROR CLASS
+----------------------------------------- */
+
 export class ReasoningEngineError extends Error {
   constructor(
     message,
@@ -61,6 +67,10 @@ export class ReasoningEngineError extends Error {
   }
 }
 
+
+/* -----------------------------------------
+   BASIC VALIDATION
+----------------------------------------- */
 
 function isPlainObject(value) {
   if (!value || typeof value !== "object") {
@@ -83,6 +93,57 @@ function isNonEmptyString(value) {
   );
 }
 
+
+/* -----------------------------------------
+   CONFIGURATION VALIDATION
+----------------------------------------- */
+
+function validateConfig(config) {
+  if (
+    !config ||
+    !config.features ||
+    !config.limits ||
+    !config.language ||
+    typeof config.features.reasoning !== "boolean" ||
+    !Number.isSafeInteger(
+      config.limits.maxMessageLength
+    ) ||
+    config.limits.maxMessageLength < 1 ||
+    !Number.isSafeInteger(
+      config.limits.maxHistoryMessages
+    ) ||
+    config.limits.maxHistoryMessages < 1 ||
+    !Number.isSafeInteger(
+      config.limits.maxHistoryMessageLength
+    ) ||
+    config.limits.maxHistoryMessageLength < 1 ||
+    !Array.isArray(config.language.supported)
+  ) {
+    throw new ReasoningEngineError(
+      "Valid Brain configuration is required.",
+      "INVALID_CONFIG"
+    );
+  }
+
+  if (
+    !SUPPORTED_LANGUAGES.includes(
+      config.language.default
+    ) ||
+    !config.language.supported.includes(
+      config.language.default
+    )
+  ) {
+    throw new ReasoningEngineError(
+      "Invalid default Brain language.",
+      "INVALID_DEFAULT_LANGUAGE"
+    );
+  }
+}
+
+
+/* -----------------------------------------
+   CONTEXT NORMALIZATION
+----------------------------------------- */
 
 function normalizeContext(context, config) {
   const value = context ?? {};
@@ -109,7 +170,11 @@ function normalizeContext(context, config) {
   ) {
     throw new ReasoningEngineError(
       "Conversation history exceeds the configured limit.",
-      "HISTORY_TOO_LONG"
+      "HISTORY_TOO_LONG",
+      {
+        maximum: config.limits.maxHistoryMessages,
+        actual: history.length,
+      }
     );
   }
 
@@ -158,6 +223,10 @@ function normalizeContext(context, config) {
 }
 
 
+/* -----------------------------------------
+   REQUEST NORMALIZATION
+----------------------------------------- */
+
 function normalizeRequest(input, config) {
   if (!isPlainObject(input)) {
     throw new ReasoningEngineError(
@@ -185,13 +254,25 @@ function normalizeRequest(input, config) {
   ) {
     throw new ReasoningEngineError(
       "User message exceeds the configured limit.",
-      "MESSAGE_TOO_LONG"
+      "MESSAGE_TOO_LONG",
+      {
+        maximum: config.limits.maxMessageLength,
+        actual: originalMessage.length,
+      }
     );
   }
 
-  const language = input.language ?? "UNKNOWN";
 
-  if (!SUPPORTED_LANGUAGES.includes(language)) {
+  /* LANGUAGE */
+
+  const language =
+    input.language ??
+    config.language.default;
+
+  if (
+    !SUPPORTED_LANGUAGES.includes(language) ||
+    !config.language.supported.includes(language)
+  ) {
     throw new ReasoningEngineError(
       "Unsupported request language.",
       "INVALID_LANGUAGE",
@@ -199,7 +280,11 @@ function normalizeRequest(input, config) {
     );
   }
 
-  const source = input.source ?? "TEXT";
+
+  /* INPUT SOURCE */
+
+  const source =
+    input.source ?? "TEXT";
 
   if (!INPUT_SOURCES.includes(source)) {
     throw new ReasoningEngineError(
@@ -209,11 +294,18 @@ function normalizeRequest(input, config) {
     );
   }
 
-  const sessionId = input.sessionId ?? null;
+
+  /* SESSION ID */
+
+  const sessionId =
+    input.sessionId ?? null;
 
   if (
     sessionId !== null &&
-    !isNonEmptyString(sessionId)
+    (
+      !isNonEmptyString(sessionId) ||
+      sessionId.trim().length > 200
+    )
   ) {
     throw new ReasoningEngineError(
       "Invalid session identifier.",
@@ -221,13 +313,36 @@ function normalizeRequest(input, config) {
     );
   }
 
+
+  /* REQUEST ID */
+
+  const requestId =
+    input.requestId ?? null;
+
+  if (
+    requestId !== null &&
+    (
+      !isNonEmptyString(requestId) ||
+      requestId.trim().length > 200
+    )
+  ) {
+    throw new ReasoningEngineError(
+      "Invalid request identifier.",
+      "INVALID_REQUEST_ID"
+    );
+  }
+
+
+  /* CONTEXT */
+
   const context = normalizeContext(
     input.context,
     config
   );
 
+
   return Object.freeze({
-    requestId: input.requestId ?? null,
+    requestId,
     sessionId,
     originalMessage,
     language,
@@ -237,21 +352,60 @@ function normalizeRequest(input, config) {
 }
 
 
+/* -----------------------------------------
+   INTENT VALIDATION
+----------------------------------------- */
+
+function validateIntent(intent) {
+  if (
+    !isPlainObject(intent) ||
+    !isNonEmptyString(intent.type) ||
+    !isNonEmptyString(intent.goal) ||
+    typeof intent.clarificationRequired !== "boolean"
+  ) {
+    throw new ReasoningEngineError(
+      "Intent Classifier returned an invalid result.",
+      "INVALID_INTENT_RESULT"
+    );
+  }
+
+  return intent;
+}
+
+
+/* -----------------------------------------
+   CLARIFICATION RESPONSE
+----------------------------------------- */
+
 function createClarificationResult(
   request,
   intent
 ) {
-  const message =
-    "మీరు చెప్పిన అభ్యర్థనను పూర్తిగా అర్థం చేసుకోవడానికి " +
-    "మరిన్ని వివరాలు కావాలి. దయచేసి మీరు కోరుకున్న పనిని " +
-    "కొంచెం స్పష్టంగా వివరించగలరా?";
+  const messages = {
+    TELUGU:
+      "మీ అభ్యర్థనను పూర్తిగా అర్థం చేసుకోవడానికి మరికొన్ని వివరాలు కావాలి. మీరు కోరుకున్న పనిని కొంచెం స్పష్టంగా వివరించగలరా?",
+
+    ENGLISH:
+      "I need a little more information to understand your request correctly. Could you please clarify what you want me to do?",
+
+    MIXED_TE_EN:
+      "మీ request పూర్తిగా understand చేసుకోవడానికి మరికొన్ని details కావాలి. మీరు ఏ పని చేయాలనుకుంటున్నారో కొంచెం clear గా చెప్పగలరా?",
+
+    UNKNOWN:
+      "మీ అభ్యర్థనను మరింత స్పష్టంగా వివరించగలరా?",
+  };
 
   return Object.freeze({
     requestId: request.requestId,
     sessionId: request.sessionId,
+
     status: "NEEDS_CLARIFICATION",
+
     intent,
-    message,
+
+    message:
+      messages[request.language] ??
+      messages.UNKNOWN,
 
     clarification: Object.freeze({
       required: true,
@@ -262,10 +416,16 @@ function createClarificationResult(
       request.context.history.length,
 
     backendUsed: false,
+    backendStatus: null,
+
     actionExecuted: false,
   });
 }
 
+
+/* -----------------------------------------
+   REASONING ENGINE
+----------------------------------------- */
 
 export class ReasoningEngine {
   constructor(options = {}) {
@@ -278,17 +438,13 @@ export class ReasoningEngine {
     this.backend =
       options.backendClient ?? backendClient;
 
-    if (
-      !this.config ||
-      !this.config.features ||
-      typeof this.config.features.reasoning !== "boolean" ||
-      !this.config.limits
-    ) {
-      throw new ReasoningEngineError(
-        "Valid Brain configuration is required.",
-        "INVALID_CONFIG"
-      );
-    }
+
+    /* CONFIG */
+
+    validateConfig(this.config);
+
+
+    /* INTENT CLASSIFIER */
 
     if (
       !this.classifier ||
@@ -299,6 +455,9 @@ export class ReasoningEngine {
         "INVALID_CLASSIFIER"
       );
     }
+
+
+    /* BACKEND CLIENT */
 
     if (
       !this.backend ||
@@ -311,6 +470,10 @@ export class ReasoningEngine {
     }
   }
 
+
+  /* ---------------------------------------
+     ANALYZE USER REQUEST
+  --------------------------------------- */
 
   analyze(input) {
     if (!this.config.features.reasoning) {
@@ -329,10 +492,17 @@ export class ReasoningEngine {
 
     try {
       intent = this.classifier.classify({
-        originalMessage: request.originalMessage,
-        language: request.language,
-        source: request.source,
-        sessionId: request.sessionId,
+        originalMessage:
+          request.originalMessage,
+
+        language:
+          request.language,
+
+        source:
+          request.source,
+
+        sessionId:
+          request.sessionId,
       });
 
     } catch (error) {
@@ -350,27 +520,33 @@ export class ReasoningEngine {
       throw error;
     }
 
-    if (
-      !intent ||
-      typeof intent !== "object" ||
-      typeof intent.clarificationRequired !== "boolean"
-    ) {
-      throw new ReasoningEngineError(
-        "Intent Classifier returned an invalid result.",
-        "INVALID_INTENT_RESULT"
-      );
-    }
+    const validatedIntent = validateIntent(
+      intent
+    );
 
     return Object.freeze({
       request,
-      intent,
+
+      intent: validatedIntent,
+
       clarificationRequired:
-        intent.clarificationRequired,
+        validatedIntent.clarificationRequired,
     });
   }
 
 
+  /* ---------------------------------------
+     MAIN REASONING PIPELINE
+  --------------------------------------- */
+
   async reason(input, options = {}) {
+    if (!isPlainObject(options)) {
+      throw new ReasoningEngineError(
+        "Reasoning options must be an object.",
+        "INVALID_OPTIONS"
+      );
+    }
+
     const analysis = this.analyze(input);
 
     const {
@@ -379,6 +555,9 @@ export class ReasoningEngine {
       clarificationRequired,
     } = analysis;
 
+
+    /* STEP 1: CLARIFICATION */
+
     if (clarificationRequired) {
       return createClarificationResult(
         request,
@@ -386,37 +565,40 @@ export class ReasoningEngine {
       );
     }
 
-    try {
-      /*
-       * Preserve the complete Brain request
-       * when handing it to the Backend Client.
-       *
-       * Current Backend Client sends only
-       * originalMessage to the existing /chat API.
-       *
-       * Language, session and history are retained
-       * here, but are not yet transmitted to the
-       * remote Worker until its API contract is verified.
-       */
 
+    /* STEP 2: SEND COMPLETE REQUEST TO BACKEND */
+
+    try {
       const backendResult =
         await this.backend.sendMessage(
           {
-            requestId: request.requestId,
-            sessionId: request.sessionId,
+            requestId:
+              request.requestId,
+
+            sessionId:
+              request.sessionId,
+
             originalMessage:
               request.originalMessage,
-            language: request.language,
-            source: request.source,
-            context: request.context,
+
+            language:
+              request.language,
+
+            source:
+              request.source,
+
+            context:
+              request.context,
           },
           options
         );
 
+
+      /* STEP 3: VALIDATE BACKEND RESPONSE */
+
       if (
-        !backendResult ||
-        typeof backendResult.reply !== "string" ||
-        backendResult.reply.trim().length === 0
+        !isPlainObject(backendResult) ||
+        !isNonEmptyString(backendResult.reply)
       ) {
         throw new ReasoningEngineError(
           "Backend returned an invalid reasoning response.",
@@ -424,14 +606,22 @@ export class ReasoningEngine {
         );
       }
 
+
+      /* STEP 4: BUILD STANDARD RESULT */
+
       return Object.freeze({
-        requestId: request.requestId,
-        sessionId: request.sessionId,
+        requestId:
+          request.requestId,
+
+        sessionId:
+          request.sessionId,
 
         status: "COMPLETED",
+
         intent,
 
-        message: backendResult.reply.trim(),
+        message:
+          backendResult.reply.trim(),
 
         clarification: Object.freeze({
           required: false,
@@ -442,15 +632,23 @@ export class ReasoningEngine {
           request.context.history.length,
 
         backendUsed: true,
-        backendStatus: backendResult.status,
+
+        backendStatus:
+          backendResult.status ?? null,
 
         actionExecuted: false,
       });
 
     } catch (error) {
+
+      /* PRESERVE REASONING ERRORS */
+
       if (error instanceof ReasoningEngineError) {
         throw error;
       }
+
+
+      /* CONVERT BACKEND ERRORS */
 
       if (error instanceof BackendClientError) {
         throw new ReasoningEngineError(
@@ -464,11 +662,15 @@ export class ReasoningEngine {
         );
       }
 
+
+      /* UNKNOWN ERRORS */
+
       throw new ReasoningEngineError(
         "Unexpected reasoning failure.",
         "REASONING_FAILED",
         {
-          cause: error?.message ?? "Unknown error",
+          cause:
+            error?.message ?? "Unknown error",
         }
       );
     }
@@ -476,10 +678,18 @@ export class ReasoningEngine {
 }
 
 
+/* -----------------------------------------
+   FACTORY
+----------------------------------------- */
+
 export function createReasoningEngine(options = {}) {
   return new ReasoningEngine(options);
 }
 
+
+/* -----------------------------------------
+   DEFAULT CENTRAL REASONING ENGINE
+----------------------------------------- */
 
 export const reasoningEngine =
   createReasoningEngine();
