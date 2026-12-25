@@ -1,29 +1,35 @@
+
 /**
  * JARVIS AI BRAIN
  * FILE 08: CENTRAL BRAIN ORCHESTRATOR
  *
- * CENTRAL CONNECTION:
- * 01 - Brain Contracts
+ * CENTRAL INTEGRATION:
+ * 01 - Brain Contracts + Structured Intent
  * 02 - Brain Configuration
  * 03 - Conversation Memory
  * 04 - Context Builder
- * 05 - Intent Classifier (through Reasoning Engine)
- * 06 - Backend Client (through Reasoning Engine)
- * 07 - Reasoning Engine
+ * 05 - Intent Analyzer
+ * 06 - Backend Client
+ * 07 - Uncertainty Analyzer / Reasoning Engine
+ * 08 - Central Brain Orchestrator
+ * 09 - Assumption Detector
+ * 10 - Strategy Recommender
  *
  * RESPONSIBILITIES:
- * 1. Validate incoming requests.
- * 2. Coordinate all Brain modules.
- * 3. Build conversation context.
- * 4. Coordinate intent analysis and reasoning.
- * 5. Handle clarification.
- * 6. Store conversation history.
- * 7. Return standardized responses.
- * 8. Handle failures safely.
+ * 1. Validate incoming user requests.
+ * 2. Build conversation context.
+ * 3. Coordinate the Reasoning Engine.
+ * 4. Integrate intent, assumptions and uncertainty.
+ * 5. Attach structured intent to the final response.
+ * 6. Include the recommended strategy and execution plan.
+ * 7. Store assistant responses in conversation memory.
+ * 8. Return standardized Brain responses.
+ * 9. Handle failures safely.
  *
  * SECURITY:
- * This module does not directly execute device actions.
- * Device execution requires a separate permission system.
+ * This module does not execute Android device actions.
+ * It does not bypass permission or approval checks.
+ * Device execution belongs to a separate authorized layer.
  */
 
 import {
@@ -31,8 +37,10 @@ import {
 } from "./brain-config.mjs";
 
 import {
+  BRAIN_CONTRACT_VERSION,
   createBrainResponse,
   createBrainError,
+  createStructuredIntent,
   ERROR_CODES,
   SUPPORTED_LANGUAGES,
   INPUT_SOURCES,
@@ -48,6 +56,10 @@ import {
   ReasoningEngineError,
 } from "./reasoning-engine.mjs";
 
+
+/* -----------------------------------------
+   ERROR CLASS
+----------------------------------------- */
 
 export class BrainOrchestratorError extends Error {
   constructor(
@@ -131,7 +143,10 @@ function validateInput(input, config) {
     input.language ??
     config.language.default;
 
-  if (!SUPPORTED_LANGUAGES.includes(language)) {
+  if (
+    !SUPPORTED_LANGUAGES.includes(language) ||
+    !config.language.supported.includes(language)
+  ) {
     throw new BrainOrchestratorError(
       "Unsupported request language.",
       ERROR_CODES.INVALID_LANGUAGE,
@@ -203,6 +218,217 @@ function validateContextRequest(request) {
 
 
 /* -----------------------------------------
+   ASSUMPTION NORMALIZATION
+----------------------------------------- */
+
+function getAssumptionItems(uncertainty) {
+  if (
+    !isPlainObject(uncertainty) ||
+    !Array.isArray(uncertainty.assumptions)
+  ) {
+    return [];
+  }
+
+  return uncertainty.assumptions.filter(
+    (item) => isPlainObject(item)
+  );
+}
+
+
+/* -----------------------------------------
+   STRUCTURED INTENT INTEGRATION
+----------------------------------------- */
+
+/**
+ * Converts the Reasoning Engine result into
+ * the shared Structured Intent contract.
+ *
+ * Important:
+ * - It does not invent confirmed facts.
+ * - Unconfirmed assumptions remain unconfirmed.
+ * - Missing information is preserved.
+ * - Risk and confidence come from analysis results.
+ */
+
+function buildStructuredIntent(reasoningResult) {
+  const intent = reasoningResult.intent;
+
+  if (!isPlainObject(intent)) {
+    return null;
+  }
+
+  const uncertainty =
+    isPlainObject(reasoningResult.uncertainty)
+      ? reasoningResult.uncertainty
+      : {};
+
+  const strategy =
+    isPlainObject(reasoningResult.strategy)
+      ? reasoningResult.strategy
+      : {};
+
+  const existing =
+    isPlainObject(intent.structured)
+      ? intent.structured
+      : {};
+
+  const assumptionItems =
+    getAssumptionItems(uncertainty);
+
+  const missingInformation =
+    Array.isArray(existing.missingInformation)
+      ? existing.missingInformation
+      : assumptionItems.map((item, index) => ({
+          field:
+            item.id ??
+            item.field ??
+            `missing_information_${index + 1}`,
+
+          reason:
+            item.description ??
+            "Required information may be missing.",
+
+          question:
+            item.question ??
+            "",
+
+          required:
+            item.requiresConfirmation !== false,
+        }));
+
+  const confidenceBand =
+    existing.confidence?.band ??
+    uncertainty.confidenceBand ??
+    "UNASSESSED";
+
+  const allowedConfidenceBands = [
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "UNASSESSED",
+  ];
+
+  const safeConfidenceBand =
+    allowedConfidenceBands.includes(confidenceBand)
+      ? confidenceBand
+      : "UNASSESSED";
+
+  const riskLevel =
+    existing.riskLevel ??
+    strategy.risk ??
+    "LOW";
+
+  const allowedRiskLevels = [
+    "LOW",
+    "MEDIUM",
+    "HIGH",
+    "CRITICAL",
+  ];
+
+  const safeRiskLevel =
+    allowedRiskLevels.includes(riskLevel)
+      ? riskLevel
+      : "LOW";
+
+  const entities =
+    Array.isArray(existing.entities)
+      ? existing.entities
+      : (Array.isArray(intent.entities)
+          ? intent.entities
+              .filter(isNonEmptyString)
+              .map((value, index) => ({
+                name: `entity_${index + 1}`,
+                type: "UNCLASSIFIED",
+                value,
+                confirmed: false,
+                source: "INTENT_CLASSIFIER",
+              }))
+          : []);
+
+  const slots =
+    isPlainObject(existing.slots)
+      ? existing.slots
+      : {
+          intentType: intent.type,
+        };
+
+  const constraints =
+    Array.isArray(existing.constraints)
+      ? existing.constraints
+      : (
+          Array.isArray(intent.constraints)
+            ? intent.constraints
+            : []
+        );
+
+  const rationale =
+    Array.isArray(existing.confidence?.rationale)
+      ? existing.confidence.rationale
+      : (
+          Array.isArray(uncertainty.reasons)
+            ? uncertainty.reasons
+            : []
+        );
+
+  return createStructuredIntent({
+    entities,
+    slots,
+    constraints,
+    missingInformation,
+
+    confidence: {
+      band: safeConfidenceBand,
+      rationale,
+    },
+
+    riskLevel: safeRiskLevel,
+  });
+}
+
+
+/* -----------------------------------------
+   REASONING RESULT VALIDATION
+----------------------------------------- */
+
+function validateReasoningResult(result) {
+  if (
+    !isPlainObject(result) ||
+    !isNonEmptyString(result.message)
+  ) {
+    throw new BrainOrchestratorError(
+      "Reasoning Engine returned an invalid result.",
+      ERROR_CODES.INVALID_RESPONSE
+    );
+  }
+
+  if (
+    ![
+      "COMPLETED",
+      "NEEDS_CLARIFICATION",
+    ].includes(result.status)
+  ) {
+    throw new BrainOrchestratorError(
+      "Reasoning Engine returned an unsupported status.",
+      "INVALID_REASONING_STATUS"
+    );
+  }
+
+  if (
+    result.intent !== undefined &&
+    result.intent !== null &&
+    !isPlainObject(result.intent)
+  ) {
+    throw new BrainOrchestratorError(
+      "Reasoning Engine returned an invalid intent.",
+      "INVALID_REASONING_INTENT"
+    );
+  }
+
+  return result;
+}
+
+
+/* -----------------------------------------
    ERROR NORMALIZATION
 ----------------------------------------- */
 
@@ -223,7 +449,9 @@ function normalizeReasoningError(error) {
     code: ERROR_CODES.PROCESSING_FAILED,
     retryable: false,
     details: {
-      cause: error?.message ?? "Unknown processing error.",
+      cause:
+        error?.message ??
+        "Unknown processing error.",
     },
   };
 }
@@ -235,6 +463,13 @@ function normalizeReasoningError(error) {
 
 export class BrainOrchestrator {
   constructor(options = {}) {
+    if (!isPlainObject(options)) {
+      throw new BrainOrchestratorError(
+        "Orchestrator options must be an object.",
+        "INVALID_OPTIONS"
+      );
+    }
+
     this.config =
       options.config ?? brainConfig;
 
@@ -256,7 +491,8 @@ export class BrainOrchestrator {
       !Number.isSafeInteger(
         this.config.limits.maxMessageLength
       ) ||
-      this.config.limits.maxMessageLength < 1
+      this.config.limits.maxMessageLength < 1 ||
+      !Array.isArray(this.config.language.supported)
     ) {
       throw new BrainOrchestratorError(
         "Valid Brain configuration is required.",
@@ -301,8 +537,17 @@ export class BrainOrchestrator {
     let request = null;
 
     try {
+      /* STEP 1: VALIDATE OPTIONS */
 
-      /* STEP 1: CHECK BRAIN STATUS */
+      if (!isPlainObject(options)) {
+        throw new BrainOrchestratorError(
+          "Processing options must be an object.",
+          "INVALID_PROCESSING_OPTIONS"
+        );
+      }
+
+
+      /* STEP 2: CHECK BRAIN STATUS */
 
       if (!this.config.features.reasoning) {
         throw new BrainOrchestratorError(
@@ -312,7 +557,7 @@ export class BrainOrchestrator {
       }
 
 
-      /* STEP 2: VALIDATE USER INPUT */
+      /* STEP 3: VALIDATE USER INPUT */
 
       const normalized = validateInput(
         input,
@@ -320,7 +565,7 @@ export class BrainOrchestrator {
       );
 
 
-      /* STEP 3: BUILD CONVERSATION CONTEXT */
+      /* STEP 4: BUILD CONVERSATION CONTEXT */
 
       request = this.context.build({
         message: normalized.message,
@@ -330,12 +575,12 @@ export class BrainOrchestrator {
       });
 
 
-      /* STEP 4: VALIDATE CONTEXT REQUEST */
+      /* STEP 5: VALIDATE CONTEXT REQUEST */
 
       validateContextRequest(request);
 
 
-      /* STEP 5: CONNECT TO REASONING ENGINE */
+      /* STEP 6: CONNECT TO REASONING ENGINE */
 
       const reasoningResult =
         await this.reasoner.reason(
@@ -344,40 +589,41 @@ export class BrainOrchestrator {
         );
 
 
-      /* STEP 6: VALIDATE REASONING RESULT */
+      /* STEP 7: VALIDATE REASONING RESULT */
 
-      if (
-        !isPlainObject(reasoningResult) ||
-        !isNonEmptyString(reasoningResult.message)
-      ) {
-        throw new BrainOrchestratorError(
-          "Reasoning Engine returned an invalid result.",
-          ERROR_CODES.INVALID_RESPONSE
-        );
-      }
-
-      if (
-        ![
-          "COMPLETED",
-          "NEEDS_CLARIFICATION",
-        ].includes(reasoningResult.status)
-      ) {
-        throw new BrainOrchestratorError(
-          "Reasoning Engine returned an unsupported status.",
-          "INVALID_REASONING_STATUS"
-        );
-      }
+      validateReasoningResult(reasoningResult);
 
 
-      /* STEP 7: STORE ASSISTANT RESPONSE */
+      /* STEP 8: BUILD STRUCTURED INTENT */
 
-      this.context.recordAssistantResponse(
-        request.sessionId,
-        reasoningResult.message
-      );
+      const structuredIntent =
+        buildStructuredIntent(reasoningResult);
+
+      const finalIntent =
+        reasoningResult.intent
+          ? Object.freeze({
+              ...reasoningResult.intent,
+              ...(structuredIntent
+                ? { structured: structuredIntent }
+                : {}),
+            })
+          : null;
 
 
-      /* STEP 8: DETERMINE FINAL STATUS */
+      /* STEP 9: EXTRACT STRATEGY INFORMATION */
+
+      const strategy =
+        isPlainObject(reasoningResult.strategy)
+          ? reasoningResult.strategy
+          : null;
+
+      const uncertainty =
+        isPlainObject(reasoningResult.uncertainty)
+          ? reasoningResult.uncertainty
+          : null;
+
+
+      /* STEP 10: DETERMINE FINAL STATUS */
 
       const status =
         reasoningResult.status === "NEEDS_CLARIFICATION"
@@ -385,16 +631,16 @@ export class BrainOrchestrator {
           : "COMPLETED";
 
 
-      /* STEP 9: CREATE STANDARD RESPONSE */
+      /* STEP 11: CREATE STANDARD BRAIN RESPONSE */
 
-      return createBrainResponse({
+      const response = createBrainResponse({
         requestId: request.requestId,
 
         status,
 
         message: reasoningResult.message,
 
-        intent: reasoningResult.intent ?? null,
+        intent: finalIntent,
 
         clarification:
           reasoningResult.clarification ?? null,
@@ -415,19 +661,69 @@ export class BrainOrchestrator {
           backendStatus:
             reasoningResult.backendStatus ?? null,
 
+          strategy: strategy
+            ? {
+                name: strategy.strategy ?? null,
+                description: strategy.description ?? null,
+                requiredModules:
+                  strategy.requiredModules ?? [],
+                executionPlan:
+                  strategy.executionPlan ?? [],
+                risk:
+                  strategy.risk ?? "LOW",
+                approvalRequired:
+                  strategy.approvalRequired === true,
+                clarificationRequired:
+                  strategy.clarificationRequired === true,
+                executionAllowed: false,
+              }
+            : null,
+
+          uncertainty: uncertainty
+            ? {
+                method:
+                  uncertainty.method ?? null,
+                confidenceBand:
+                  uncertainty.confidenceBand ?? "UNASSESSED",
+                clarificationRequired:
+                  uncertainty.clarificationRequired === true,
+                reasons:
+                  uncertainty.reasons ?? [],
+                questions:
+                  uncertainty.questions ?? [],
+              }
+            : null,
+
+          structuredIntentAvailable:
+            Boolean(structuredIntent),
+
           actionExecuted: false,
 
-          orchestrator: "BRAIN_ORCHESTRATOR",
+          deviceExecutionAllowed: false,
 
-          orchestratorVersion: "1.1.0",
+          orchestrator: "CENTRAL_BRAIN_ORCHESTRATOR",
 
-          contractVersion: "1.0.0",
+          orchestratorVersion: "2.0.0",
+
+          contractVersion: BRAIN_CONTRACT_VERSION,
         },
       });
 
-    } catch (error) {
 
-      /* STEP 10: SAFE ERROR HANDLING */
+      /* STEP 12: STORE ASSISTANT RESPONSE */
+
+      this.context.recordAssistantResponse(
+        request.sessionId,
+        reasoningResult.message
+      );
+
+
+      /* STEP 13: RETURN FINAL RESPONSE */
+
+      return response;
+
+    } catch (error) {
+      /* SAFE ERROR HANDLING */
 
       const normalizedError =
         normalizeReasoningError(error);
