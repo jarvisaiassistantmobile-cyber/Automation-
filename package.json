@@ -11,10 +11,17 @@
   "scripts": {
     "test": "node --test",
     "test:brain": "node --test test/ai-brain",
+
     "check:contracts": "node --check src/core/ai-brain/brain-contracts.mjs",
     "check:config": "node --check src/core/ai-brain/brain-config.mjs",
     "check:memory": "node --check src/core/ai-brain/conversation-memory.mjs",
     "check:context": "node --check src/core/ai-brain/context-builder.mjs",
-    "check:intent": "node --check src/core/ai-brain/intent-classifier.mjs"
+    "check:intent": "node --check src/core/ai-brain/intent-classifier.mjs",
+    "check:backend": "node --check src/core/ai-brain/backend-client.mjs",
+    "check:reasoning": "node --check src/core/ai-brain/reasoning-engine.mjs",
+    "check:orchestrator": "node --check src/core/ai-brain/brain-orchestrator.mjs",
+    "check:index": "node --check src/core/ai-brain/index.mjs",
+
+    "check:brain": "npm run check:contracts && npm run check:config && npm run check:memory && npm run check:context && npm run check:intent && npm run check:backend && npm run check:reasoning && npm run check:orchestrator && npm run check:index"
   }
 }
