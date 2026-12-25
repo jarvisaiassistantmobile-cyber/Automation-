@@ -2,9 +2,7 @@
  * JARVIS AI BRAIN
  * FILE 10: CENTRAL PUBLIC ENTRY POINT
  *
- * Purpose:
- * Provides one official entry point for the
- * complete JARVIS AI Brain.
+ * Single official entry point for the complete AI Brain.
  *
  * Connected modules:
  * 01 - Brain Contracts
@@ -16,36 +14,19 @@
  * 07 - Reasoning Engine
  * 08 - Brain Orchestrator
  *
- * IMPORTANT:
- * This file does not execute Android device actions.
- * Device execution must go through the separate
- * permission and action-dispatch system.
+ * SECURITY:
+ * This module does not execute Android device actions.
  */
 
-// --------------------------------------------------
-// 1. EXPORT ALL PUBLIC BRAIN MODULES
-// --------------------------------------------------
-
 export * from "./brain-contracts.mjs";
-
 export * from "./brain-config.mjs";
-
 export * from "./conversation-memory.mjs";
-
 export * from "./context-builder.mjs";
-
 export * from "./intent-classifier.mjs";
-
 export * from "./backend-client.mjs";
-
 export * from "./reasoning-engine.mjs";
-
 export * from "./brain-orchestrator.mjs";
 
-
-// --------------------------------------------------
-// 2. IMPORT CENTRAL BRAIN SERVICES
-// --------------------------------------------------
 
 import {
   brainOrchestrator,
@@ -56,19 +37,9 @@ import {
 } from "./backend-client.mjs";
 
 
-// --------------------------------------------------
-// 3. CENTRAL MESSAGE PROCESSING API
-// --------------------------------------------------
-
 /**
- * Sends a user message to the Central AI Brain.
- *
- * @param {object} input
- * @param {object} options
- *
- * @returns {Promise<object>}
+ * Main Central Brain API.
  */
-
 export async function processBrainMessage(
   input,
   options = {}
@@ -80,19 +51,23 @@ export async function processBrainMessage(
 }
 
 
-// --------------------------------------------------
-// 4. BACKEND HEALTH CHECK API
-// --------------------------------------------------
+/**
+ * Alternative public processing API.
+ */
+export async function processBrainRequest(
+  input,
+  options = {}
+) {
+  return brainOrchestrator.process(
+    input,
+    options
+  );
+}
+
 
 /**
- * Checks whether the configured AI backend
- * is reachable and responding.
- *
- * @param {object} options
- *
- * @returns {Promise<object>}
+ * Backend health check.
  */
-
 export async function checkBrainBackend(
   options = {}
 ) {
@@ -102,23 +77,46 @@ export async function checkBrainBackend(
 }
 
 
-// --------------------------------------------------
-// 5. CENTRAL BRAIN STATUS
-// --------------------------------------------------
+/**
+ * Read conversation history.
+ */
+export function getBrainConversation(
+  sessionId,
+  options = {}
+) {
+  return brainOrchestrator.getConversationHistory(
+    sessionId,
+    options
+  );
+}
+
 
 /**
- * Returns a safe, local status snapshot.
- *
- * This does not claim that the backend is online.
+ * Clear conversation history.
  */
+export function clearBrainConversation(
+  sessionId
+) {
+  return brainOrchestrator.clearConversation(
+    sessionId
+  );
+}
 
+
+/**
+ * Local Brain status.
+ *
+ * This does not claim that the remote backend
+ * is online or verified.
+ */
 export function getBrainStatus() {
   return Object.freeze({
     name: "JARVIS AI BRAIN",
-    version: "1.0.0",
+    version: "1.1.0",
     status: "READY",
     entryPoint: "CENTRAL_PUBLIC_API",
     reasoningAvailable: true,
+    conversationMemoryAvailable: true,
     backendHealthVerified: false,
     deviceActionExecution: false,
   });
