@@ -1,10 +1,11 @@
 /**
  * JARVIS AI BRAIN
- * FILE 10: CENTRAL PUBLIC ENTRY POINT
+ * CENTRAL PUBLIC ENTRY POINT
  *
- * Single official entry point for the complete AI Brain.
+ * Official public entry point for the complete
+ * JARVIS Central AI Brain.
  *
- * Connected modules:
+ * CONNECTED MODULES:
  * 01 - Brain Contracts
  * 02 - Brain Configuration
  * 03 - Conversation Memory
@@ -13,20 +14,45 @@
  * 06 - Backend Client
  * 07 - Reasoning Engine
  * 08 - Brain Orchestrator
+ * 09 - Assumption Detector
+ * 10 - Strategy Recommender
  *
  * SECURITY:
- * This module does not execute Android device actions.
+ * This entry point does not directly execute
+ * Android device actions.
+ *
+ * Device execution requires a separate,
+ * permission-controlled execution layer.
  */
 
+/* -----------------------------------------
+   PUBLIC MODULE EXPORTS
+----------------------------------------- */
+
 export * from "./brain-contracts.mjs";
+
 export * from "./brain-config.mjs";
+
 export * from "./conversation-memory.mjs";
+
 export * from "./context-builder.mjs";
+
 export * from "./intent-classifier.mjs";
+
 export * from "./backend-client.mjs";
+
 export * from "./reasoning-engine.mjs";
+
+export * from "./assumption-detector.mjs";
+
+export * from "./strategy-recommender.mjs";
+
 export * from "./brain-orchestrator.mjs";
 
+
+/* -----------------------------------------
+   CENTRAL BRAIN DEPENDENCIES
+----------------------------------------- */
 
 import {
   brainOrchestrator,
@@ -37,8 +63,13 @@ import {
 } from "./backend-client.mjs";
 
 
+/* -----------------------------------------
+   MAIN BRAIN PROCESSING API
+----------------------------------------- */
+
 /**
- * Main Central Brain API.
+ * Main public method for processing
+ * user messages through the Central Brain.
  */
 export async function processBrainMessage(
   input,
@@ -52,7 +83,7 @@ export async function processBrainMessage(
 
 
 /**
- * Alternative public processing API.
+ * Alternative public processing method.
  */
 export async function processBrainRequest(
   input,
@@ -65,8 +96,16 @@ export async function processBrainRequest(
 }
 
 
+/* -----------------------------------------
+   BACKEND API
+----------------------------------------- */
+
 /**
- * Backend health check.
+ * Checks the configured remote backend.
+ *
+ * This performs a real health request
+ * when invoked. It does not assume the
+ * backend is online.
  */
 export async function checkBrainBackend(
   options = {}
@@ -77,8 +116,12 @@ export async function checkBrainBackend(
 }
 
 
+/* -----------------------------------------
+   CONVERSATION MEMORY API
+----------------------------------------- */
+
 /**
- * Read conversation history.
+ * Reads conversation history.
  */
 export function getBrainConversation(
   sessionId,
@@ -92,7 +135,7 @@ export function getBrainConversation(
 
 
 /**
- * Clear conversation history.
+ * Clears conversation history.
  */
 export function clearBrainConversation(
   sessionId
@@ -103,21 +146,53 @@ export function clearBrainConversation(
 }
 
 
+/* -----------------------------------------
+   CENTRAL BRAIN STATUS
+----------------------------------------- */
+
 /**
- * Local Brain status.
+ * Returns local module status.
  *
- * This does not claim that the remote backend
- * is online or verified.
+ * This does not claim that:
+ * - Remote API is online.
+ * - Android execution is connected.
+ * - Device actions have been executed.
  */
 export function getBrainStatus() {
   return Object.freeze({
     name: "JARVIS AI BRAIN",
+
     version: "1.1.0",
+
     status: "READY",
+
     entryPoint: "CENTRAL_PUBLIC_API",
+
+    modules: Object.freeze({
+      contracts: true,
+      configuration: true,
+      conversationMemory: true,
+      contextBuilder: true,
+      intentClassifier: true,
+      backendClient: true,
+      reasoningEngine: true,
+      assumptionDetector: true,
+      strategyRecommender: true,
+      brainOrchestrator: true,
+    }),
+
     reasoningAvailable: true,
+
     conversationMemoryAvailable: true,
+
+    assumptionDetectionAvailable: true,
+
+    strategyRecommendationAvailable: true,
+
+    backendConfigured: true,
+
     backendHealthVerified: false,
+
     deviceActionExecution: false,
   });
 }
