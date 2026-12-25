@@ -1,16 +1,29 @@
 
 /**
  * JARVIS AI BRAIN
- * FILE 04: CONTEXT BUILDER
+ * FILE 04: CONTEXT ANALYZER / CONTEXT BUILDER
  *
- * Connects:
- * File 01 - Brain Contracts
- * File 02 - Brain Configuration
- * File 03 - Conversation Memory
+ * CONNECTS:
+ * 01 - Brain Contracts
+ * 02 - Brain Configuration
+ * 03 - Conversation Memory
+ * 05 - Intent Analyzer (through Brain Request)
+ * 08 - Central Brain Orchestrator
  *
- * Responsibility:
- * Build a validated AI Brain request using
- * user input, language, session and conversation history.
+ * RESPONSIBILITIES:
+ * 1. Validate incoming user context.
+ * 2. Normalize language and input source.
+ * 3. Maintain isolated conversation sessions.
+ * 4. Retrieve relevant conversation history.
+ * 5. Build a validated central Brain request.
+ * 6. Store user and assistant messages safely.
+ * 7. Provide conversation history management.
+ *
+ * SECURITY:
+ * - No device actions are executed here.
+ * - Conversation history is isolated by session.
+ * - Caller-supplied history is never trusted.
+ * - Message and history limits are enforced.
  */
 
 import {
@@ -31,12 +44,14 @@ import {
 
 
 export class ContextBuilderError extends Error {
+
   constructor(
     message,
     code = "CONTEXT_BUILDER_ERROR",
     details = {}
   ) {
     super(message);
+
     this.name = "ContextBuilderError";
     this.code = code;
     this.details = details;
@@ -44,7 +59,27 @@ export class ContextBuilderError extends Error {
 }
 
 
+/* -----------------------------------------
+   BASIC VALIDATION
+----------------------------------------- */
+
+function isPlainObject(value) {
+
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+
+  return (
+    prototype === Object.prototype ||
+    prototype === null
+  );
+}
+
+
 function isNonEmptyString(value) {
+
   return (
     typeof value === "string" &&
     value.trim().length > 0
@@ -52,14 +87,100 @@ function isNonEmptyString(value) {
 }
 
 
+function normalizeMessage(message) {
+
+  return message
+    .normalize("NFC")
+    .trim();
+}
+
+
+/* -----------------------------------------
+   CONFIGURATION VALIDATION
+----------------------------------------- */
+
+function validateConfiguration(config) {
+
+  if (
+    !isPlainObject(config) ||
+    !isPlainObject(config.limits) ||
+    !isPlainObject(config.language)
+  ) {
+    throw new ContextBuilderError(
+      "Valid Brain configuration is required.",
+      "INVALID_CONFIG"
+    );
+  }
+
+  if (
+    !Array.isArray(config.language.supported) ||
+    !SUPPORTED_LANGUAGES.includes(
+      config.language.default
+    ) ||
+    !config.language.supported.includes(
+      config.language.default
+    )
+  ) {
+    throw new ContextBuilderError(
+      "Invalid language configuration.",
+      "INVALID_LANGUAGE_CONFIG"
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(
+      config.limits.maxMessageLength
+    ) ||
+    config.limits.maxMessageLength < 1
+  ) {
+    throw new ContextBuilderError(
+      "Invalid maximum message length.",
+      "INVALID_MESSAGE_LIMIT"
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(
+      config.limits.maxHistoryMessages
+    ) ||
+    config.limits.maxHistoryMessages < 1
+  ) {
+    throw new ContextBuilderError(
+      "Invalid conversation history limit.",
+      "INVALID_HISTORY_LIMIT"
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(
+      config.limits.maxHistoryMessageLength
+    ) ||
+    config.limits.maxHistoryMessageLength < 1
+  ) {
+    throw new ContextBuilderError(
+      "Invalid history message length limit.",
+      "INVALID_HISTORY_MESSAGE_LIMIT"
+    );
+  }
+
+  return true;
+}
+
+
+/* -----------------------------------------
+   LANGUAGE NORMALIZATION
+----------------------------------------- */
+
 function normalizeLanguage(language, config) {
+
   const normalized = String(
     language ?? config.language.default
-  ).trim().toUpperCase();
+  )
+    .trim()
+    .toUpperCase();
 
   const supported =
-    config.language.supported ??
-    SUPPORTED_LANGUAGES;
+    config.language.supported;
 
   if (supported.includes(normalized)) {
     return normalized;
@@ -69,71 +190,153 @@ function normalizeLanguage(language, config) {
 }
 
 
+/* -----------------------------------------
+   INPUT SOURCE NORMALIZATION
+----------------------------------------- */
+
 function normalizeSource(source) {
+
   const normalized = String(
     source ?? "TEXT"
-  ).trim().toUpperCase();
+  )
+    .trim()
+    .toUpperCase();
 
-  if (INPUT_SOURCES.includes(normalized)) {
-    return normalized;
+  if (!INPUT_SOURCES.includes(normalized)) {
+
+    throw new ContextBuilderError(
+      "Unsupported input source.",
+      "INVALID_INPUT_SOURCE",
+      { source }
+    );
   }
 
-  throw new ContextBuilderError(
-    "Unsupported input source.",
-    "INVALID_INPUT_SOURCE",
-    { source }
-  );
+  return normalized;
 }
 
 
+/* -----------------------------------------
+   INPUT VALIDATION
+----------------------------------------- */
+
 function validateInput(input, config) {
-  if (
-    !input ||
-    typeof input !== "object" ||
-    Array.isArray(input)
-  ) {
+
+  if (!isPlainObject(input)) {
+
     throw new ContextBuilderError(
-      "Context input must be an object.",
+      "Context input must be a plain object.",
       "INVALID_INPUT"
     );
   }
 
   if (!isNonEmptyString(input.message)) {
+
     throw new ContextBuilderError(
       "User message cannot be empty.",
       "EMPTY_MESSAGE"
     );
   }
 
+  const message = normalizeMessage(
+    input.message
+  );
+
   const maximum =
     config.limits.maxMessageLength;
 
-  if (input.message.length > maximum) {
+  if (message.length > maximum) {
+
     throw new ContextBuilderError(
       "User message exceeds the configured limit.",
       "MESSAGE_TOO_LONG",
       {
         maximum,
-        actual: input.message.length,
+        actual: message.length,
       }
     );
   }
 
-  return {
-    message: input.message.trim(),
+  let sessionId = input.sessionId ?? null;
+
+  if (sessionId !== null) {
+
+    if (
+      !isNonEmptyString(sessionId) ||
+      sessionId.trim().length > 200
+    ) {
+
+      throw new ContextBuilderError(
+        "Invalid session ID.",
+        "INVALID_SESSION_ID"
+      );
+    }
+
+    sessionId = sessionId.trim();
+  }
+
+  return Object.freeze({
+
+    message,
 
     language: normalizeLanguage(
       input.language,
       config
     ),
 
-    source: normalizeSource(input.source),
-  };
+    source: normalizeSource(
+      input.source
+    ),
+
+    sessionId,
+
+    requestId: input.requestId,
+
+    receivedAt: input.receivedAt,
+  });
 }
 
 
+/* -----------------------------------------
+   MEMORY ERROR NORMALIZATION
+----------------------------------------- */
+
+function normalizeMemoryError(
+  error,
+  fallbackCode
+) {
+
+  if (error instanceof ConversationMemoryError) {
+
+    return new ContextBuilderError(
+      error.message,
+      fallbackCode,
+      {
+        originalCode: error.code,
+        originalDetails: error.details,
+      }
+    );
+  }
+
+  return error;
+}
+
+
+/* -----------------------------------------
+   CONTEXT BUILDER
+----------------------------------------- */
+
 export class ContextBuilder {
+
   constructor(options = {}) {
+
+    if (!isPlainObject(options)) {
+
+      throw new ContextBuilderError(
+        "Context Builder options must be an object.",
+        "INVALID_OPTIONS"
+      );
+    }
+
     this.config =
       options.config ?? brainConfig;
 
@@ -141,36 +344,14 @@ export class ContextBuilder {
       options.memory ?? conversationMemory;
 
 
-    // CONFIGURATION VALIDATION
+    /* CONFIGURATION CHECK */
 
-    if (
-      !this.config ||
-      !this.config.limits ||
-      !this.config.language ||
-      !Array.isArray(this.config.language.supported) ||
-      !SUPPORTED_LANGUAGES.includes(
-        this.config.language.default
-      ) ||
-      !this.config.language.supported.includes(
-        this.config.language.default
-      ) ||
-      !Number.isSafeInteger(
-        this.config.limits.maxMessageLength
-      ) ||
-      this.config.limits.maxMessageLength < 1 ||
-      !Number.isSafeInteger(
-        this.config.limits.maxHistoryMessages
-      ) ||
-      this.config.limits.maxHistoryMessages < 1
-    ) {
-      throw new ContextBuilderError(
-        "Valid Brain configuration is required.",
-        "INVALID_CONFIG"
-      );
-    }
+    validateConfiguration(
+      this.config
+    );
 
 
-    // MEMORY VALIDATION
+    /* MEMORY CHECK */
 
     if (
       !this.memory ||
@@ -180,6 +361,7 @@ export class ContextBuilder {
       typeof this.memory.getHistory !== "function" ||
       typeof this.memory.clearHistory !== "function"
     ) {
+
       throw new ContextBuilderError(
         "Valid Conversation Memory instance is required.",
         "INVALID_MEMORY"
@@ -188,80 +370,169 @@ export class ContextBuilder {
   }
 
 
-  // SESSION MANAGEMENT
+  /* ---------------------------------------
+     SESSION MANAGEMENT
+  --------------------------------------- */
 
   ensureSession(sessionId = null) {
-    if (sessionId !== null) {
+
+    try {
+
+      if (sessionId !== null) {
+
+        if (
+          !isNonEmptyString(sessionId) ||
+          sessionId.trim().length > 200
+        ) {
+
+          throw new ContextBuilderError(
+            "Invalid session ID.",
+            "INVALID_SESSION_ID"
+          );
+        }
+
+        const normalizedId =
+          sessionId.trim();
+
+        if (
+          !this.memory.hasSession(normalizedId)
+        ) {
+
+          this.memory.createSession(
+            normalizedId
+          );
+        }
+
+        return normalizedId;
+      }
+
+
+      const session =
+        this.memory.createSession();
+
       if (
-        !isNonEmptyString(sessionId) ||
-        sessionId.trim().length > 200
+        !session ||
+        !isNonEmptyString(session.sessionId)
       ) {
+
         throw new ContextBuilderError(
-          "Invalid session ID.",
-          "INVALID_SESSION_ID"
+          "Memory returned an invalid session.",
+          "INVALID_CREATED_SESSION"
         );
       }
 
-      const normalizedId = sessionId.trim();
+      return session.sessionId;
 
-      if (!this.memory.hasSession(normalizedId)) {
-        this.memory.createSession(normalizedId);
+    } catch (error) {
+
+      if (error instanceof ContextBuilderError) {
+        throw error;
       }
 
-      return normalizedId;
-    }
-
-    const session =
-      this.memory.createSession();
-
-    return session.sessionId;
-  }
-
-
-  // BUILD CENTRAL BRAIN REQUEST
-
-  build(input = {}) {
-    const normalized = validateInput(
-      input,
-      this.config
-    );
-
-    const sessionId = this.ensureSession(
-      input.sessionId ?? null
-    );
-
-    let history;
-
-    try {
-      history = this.memory.getHistory(
-        sessionId,
-        {
-          limit:
-            this.config.limits.maxHistoryMessages,
-        }
-      );
-    } catch (error) {
       if (error instanceof ConversationMemoryError) {
-        throw new ContextBuilderError(
-          error.message,
-          "MEMORY_READ_FAILED",
-          {
-            originalCode: error.code,
-          }
+
+        throw normalizeMemoryError(
+          error,
+          "SESSION_CREATION_FAILED"
         );
       }
 
       throw error;
     }
+  }
+
+
+  /* ---------------------------------------
+     READ CONVERSATION CONTEXT
+  --------------------------------------- */
+
+  readHistory(sessionId) {
+
+    try {
+
+      const history =
+        this.memory.getHistory(
+          sessionId,
+          {
+            limit:
+              this.config.limits.maxHistoryMessages,
+          }
+        );
+
+      if (!Array.isArray(history)) {
+
+        throw new ContextBuilderError(
+          "Conversation Memory returned invalid history.",
+          "INVALID_HISTORY_RESULT"
+        );
+      }
+
+      return history;
+
+    } catch (error) {
+
+      if (error instanceof ContextBuilderError) {
+        throw error;
+      }
+
+      if (error instanceof ConversationMemoryError) {
+
+        throw normalizeMemoryError(
+          error,
+          "MEMORY_READ_FAILED"
+        );
+      }
+
+      throw error;
+    }
+  }
+
+
+  /* ---------------------------------------
+     BUILD CENTRAL BRAIN REQUEST
+  --------------------------------------- */
+
+  build(input = {}) {
+
+    const normalized = validateInput(
+      input,
+      this.config
+    );
+
+
+    /* STEP 1: GET SESSION */
+
+    const sessionId = this.ensureSession(
+      normalized.sessionId
+    );
+
+
+    /* STEP 2: READ PREVIOUS HISTORY */
+
+    const history = this.readHistory(
+      sessionId
+    );
+
+
+    /* STEP 3: BUILD VALIDATED REQUEST */
 
     let request;
 
     try {
+
       request = createBrainRequest({
+
         message: normalized.message,
+
         language: normalized.language,
+
         source: normalized.source,
+
         sessionId,
+
+        requestId: normalized.requestId,
+
+        receivedAt: normalized.receivedAt,
 
         context: {
           history,
@@ -269,7 +540,9 @@ export class ContextBuilder {
       });
 
     } catch (error) {
+
       if (error instanceof BrainContractError) {
+
         throw new ContextBuilderError(
           error.message,
           "BRAIN_CONTRACT_VALIDATION_FAILED",
@@ -284,39 +557,52 @@ export class ContextBuilder {
     }
 
 
-    // SAVE USER MESSAGE
+    /* STEP 4: STORE CURRENT USER MESSAGE */
 
     try {
-      this.memory.appendMessage(sessionId, {
-        role: "user",
-        content: normalized.message,
-      });
+
+      this.memory.appendMessage(
+        sessionId,
+        {
+          role: "user",
+          content: normalized.message,
+        }
+      );
 
     } catch (error) {
+
       if (error instanceof ConversationMemoryError) {
-        throw new ContextBuilderError(
-          error.message,
-          "MEMORY_WRITE_FAILED",
-          {
-            originalCode: error.code,
-          }
+
+        throw normalizeMemoryError(
+          error,
+          "MEMORY_WRITE_FAILED"
         );
       }
 
       throw error;
     }
 
+
+    /* STEP 5: RETURN CENTRAL REQUEST */
+
     return request;
   }
 
 
-  // SAVE ASSISTANT RESPONSE
+  /* ---------------------------------------
+     SAVE ASSISTANT RESPONSE
+  --------------------------------------- */
 
-  recordAssistantResponse(sessionId, message) {
+  recordAssistantResponse(
+    sessionId,
+    message
+  ) {
+
     if (
       !isNonEmptyString(sessionId) ||
       sessionId.trim().length > 200
     ) {
+
       throw new ContextBuilderError(
         "Session ID is required.",
         "INVALID_SESSION_ID"
@@ -324,29 +610,51 @@ export class ContextBuilder {
     }
 
     if (!isNonEmptyString(message)) {
+
       throw new ContextBuilderError(
         "Assistant response cannot be empty.",
         "EMPTY_ASSISTANT_RESPONSE"
       );
     }
 
+    const normalizedMessage =
+      normalizeMessage(message);
+
+    if (
+      normalizedMessage.length >
+      this.config.limits.maxHistoryMessageLength
+    ) {
+
+      throw new ContextBuilderError(
+        "Assistant response exceeds the history message limit.",
+        "ASSISTANT_RESPONSE_TOO_LONG",
+        {
+          maximum:
+            this.config.limits.maxHistoryMessageLength,
+          actual: normalizedMessage.length,
+        }
+      );
+    }
+
     try {
+
       return this.memory.appendMessage(
+
         sessionId.trim(),
+
         {
           role: "assistant",
-          content: message,
+          content: normalizedMessage,
         }
       );
 
     } catch (error) {
+
       if (error instanceof ConversationMemoryError) {
-        throw new ContextBuilderError(
-          error.message,
-          "MEMORY_WRITE_FAILED",
-          {
-            originalCode: error.code,
-          }
+
+        throw normalizeMemoryError(
+          error,
+          "MEMORY_WRITE_FAILED"
         );
       }
 
@@ -355,30 +663,68 @@ export class ContextBuilder {
   }
 
 
-  // READ CONVERSATION HISTORY
+  /* ---------------------------------------
+     READ CONVERSATION HISTORY
+  --------------------------------------- */
 
-  getConversationHistory(sessionId, options = {}) {
-    if (!isNonEmptyString(sessionId)) {
+  getConversationHistory(
+    sessionId,
+    options = {}
+  ) {
+
+    if (
+      !isNonEmptyString(sessionId) ||
+      sessionId.trim().length > 200
+    ) {
+
       throw new ContextBuilderError(
         "Session ID is required.",
         "INVALID_SESSION_ID"
       );
     }
 
+    if (!isPlainObject(options)) {
+
+      throw new ContextBuilderError(
+        "History options must be an object.",
+        "INVALID_HISTORY_OPTIONS"
+      );
+    }
+
+    const requestedLimit =
+      options.limit ??
+      this.config.limits.maxHistoryMessages;
+
+    if (
+      !Number.isSafeInteger(requestedLimit) ||
+      requestedLimit < 0
+    ) {
+
+      throw new ContextBuilderError(
+        "Invalid conversation history limit.",
+        "INVALID_HISTORY_LIMIT"
+      );
+    }
+
+    const limit = Math.min(
+      requestedLimit,
+      this.config.limits.maxHistoryMessages
+    );
+
     try {
+
       return this.memory.getHistory(
-        sessionId,
-        options
+        sessionId.trim(),
+        { limit }
       );
 
     } catch (error) {
+
       if (error instanceof ConversationMemoryError) {
-        throw new ContextBuilderError(
-          error.message,
-          "MEMORY_READ_FAILED",
-          {
-            originalCode: error.code,
-          }
+
+        throw normalizeMemoryError(
+          error,
+          "MEMORY_READ_FAILED"
         );
       }
 
@@ -387,10 +733,17 @@ export class ContextBuilder {
   }
 
 
-  // CLEAR CONVERSATION HISTORY
+  /* ---------------------------------------
+     CLEAR CONVERSATION HISTORY
+  --------------------------------------- */
 
   clearConversation(sessionId) {
-    if (!isNonEmptyString(sessionId)) {
+
+    if (
+      !isNonEmptyString(sessionId) ||
+      sessionId.trim().length > 200
+    ) {
+
       throw new ContextBuilderError(
         "Session ID is required.",
         "INVALID_SESSION_ID"
@@ -398,18 +751,18 @@ export class ContextBuilder {
     }
 
     try {
+
       return this.memory.clearHistory(
-        sessionId
+        sessionId.trim()
       );
 
     } catch (error) {
+
       if (error instanceof ConversationMemoryError) {
-        throw new ContextBuilderError(
-          error.message,
-          "MEMORY_CLEAR_FAILED",
-          {
-            originalCode: error.code,
-          }
+
+        throw normalizeMemoryError(
+          error,
+          "MEMORY_CLEAR_FAILED"
         );
       }
 
@@ -419,14 +772,21 @@ export class ContextBuilder {
 }
 
 
-// FACTORY
+/* -----------------------------------------
+   FACTORY
+----------------------------------------- */
 
-export function createContextBuilder(options = {}) {
+export function createContextBuilder(
+  options = {}
+) {
+
   return new ContextBuilder(options);
 }
 
 
-// DEFAULT CENTRAL CONTEXT BUILDER
+/* -----------------------------------------
+   DEFAULT CENTRAL CONTEXT BUILDER
+----------------------------------------- */
 
 export const contextBuilder =
   createContextBuilder();
