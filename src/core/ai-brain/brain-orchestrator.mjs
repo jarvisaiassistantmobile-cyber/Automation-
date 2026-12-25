@@ -1,28 +1,29 @@
-
 /**
  * JARVIS AI BRAIN
  * FILE 08: CENTRAL BRAIN ORCHESTRATOR
  *
- * Connects:
- * File 01 - Brain Contracts
- * File 02 - Brain Configuration
- * File 03 - Conversation Memory
- * File 04 - Context Builder
- * File 05 - Intent Classifier (through Reasoning Engine)
- * File 06 - Backend Client (through Reasoning Engine)
- * File 07 - Reasoning Engine
+ * CENTRAL CONNECTION:
+ * 01 - Brain Contracts
+ * 02 - Brain Configuration
+ * 03 - Conversation Memory
+ * 04 - Context Builder
+ * 05 - Intent Classifier (through Reasoning Engine)
+ * 06 - Backend Client (through Reasoning Engine)
+ * 07 - Reasoning Engine
  *
- * Responsibilities:
- * 1. Receive and validate user input.
- * 2. Build a contextual Brain request.
- * 3. Coordinate reasoning.
- * 4. Handle clarification responses.
- * 5. Save assistant responses to conversation memory.
- * 6. Return a standardized Brain response.
+ * RESPONSIBILITIES:
+ * 1. Validate incoming requests.
+ * 2. Coordinate all Brain modules.
+ * 3. Build conversation context.
+ * 4. Coordinate intent analysis and reasoning.
+ * 5. Handle clarification.
+ * 6. Store conversation history.
+ * 7. Return standardized responses.
+ * 8. Handle failures safely.
  *
- * SECURITY BOUNDARY:
- * This orchestrator does not execute device actions,
- * authorize permissions, or run automations.
+ * SECURITY:
+ * This module does not directly execute device actions.
+ * Device execution requires a separate permission system.
  */
 
 import {
@@ -33,6 +34,8 @@ import {
   createBrainResponse,
   createBrainError,
   ERROR_CODES,
+  SUPPORTED_LANGUAGES,
+  INPUT_SOURCES,
 } from "./brain-contracts.mjs";
 
 import {
@@ -63,6 +66,10 @@ export class BrainOrchestratorError extends Error {
 }
 
 
+/* -----------------------------------------
+   BASIC VALIDATION
+----------------------------------------- */
+
 function isPlainObject(value) {
   if (!value || typeof value !== "object") {
     return false;
@@ -77,7 +84,19 @@ function isPlainObject(value) {
 }
 
 
-function validateInput(input) {
+function isNonEmptyString(value) {
+  return (
+    typeof value === "string" &&
+    value.trim().length > 0
+  );
+}
+
+
+/* -----------------------------------------
+   INPUT NORMALIZATION
+----------------------------------------- */
+
+function validateInput(input, config) {
   if (!isPlainObject(input)) {
     throw new BrainOrchestratorError(
       "A valid Brain input object is required.",
@@ -85,42 +104,118 @@ function validateInput(input) {
     );
   }
 
-  if (
-    typeof input.message !== "string" ||
-    input.message.trim().length === 0
-  ) {
+  if (!isNonEmptyString(input.message)) {
     throw new BrainOrchestratorError(
       "User message cannot be empty.",
       ERROR_CODES.EMPTY_MESSAGE
     );
   }
 
+  const message = input.message.trim();
+
+  if (
+    message.length >
+    config.limits.maxMessageLength
+  ) {
+    throw new BrainOrchestratorError(
+      "User message exceeds the configured limit.",
+      "MESSAGE_TOO_LONG",
+      {
+        maximum: config.limits.maxMessageLength,
+        actual: message.length,
+      }
+    );
+  }
+
+  const language =
+    input.language ??
+    config.language.default;
+
+  if (!SUPPORTED_LANGUAGES.includes(language)) {
+    throw new BrainOrchestratorError(
+      "Unsupported request language.",
+      ERROR_CODES.INVALID_LANGUAGE,
+      { language }
+    );
+  }
+
+  const source = input.source ?? "TEXT";
+
+  if (!INPUT_SOURCES.includes(source)) {
+    throw new BrainOrchestratorError(
+      "Unsupported input source.",
+      "INVALID_INPUT_SOURCE",
+      { source }
+    );
+  }
+
+  const sessionId = input.sessionId ?? null;
+
+  if (
+    sessionId !== null &&
+    (
+      !isNonEmptyString(sessionId) ||
+      sessionId.length > 200
+    )
+  ) {
+    throw new BrainOrchestratorError(
+      "Invalid session identifier.",
+      "INVALID_SESSION_ID"
+    );
+  }
+
   return Object.freeze({
-    message: input.message,
-    language: input.language ?? brainConfig.language.default,
-    source: input.source ?? "TEXT",
-    sessionId: input.sessionId ?? null,
+    message,
+    language,
+    source,
+    sessionId,
   });
 }
 
 
+/* -----------------------------------------
+   CONTEXT REQUEST VALIDATION
+----------------------------------------- */
+
+function validateContextRequest(request) {
+  if (!isPlainObject(request)) {
+    throw new BrainOrchestratorError(
+      "Context Builder returned an invalid request.",
+      "INVALID_CONTEXT_REQUEST"
+    );
+  }
+
+  if (
+    !isNonEmptyString(request.requestId) ||
+    !isNonEmptyString(request.sessionId) ||
+    !isNonEmptyString(request.originalMessage) ||
+    !isPlainObject(request.context) ||
+    !Array.isArray(request.context.history)
+  ) {
+    throw new BrainOrchestratorError(
+      "Context Builder returned incomplete request data.",
+      "INCOMPLETE_CONTEXT_REQUEST"
+    );
+  }
+
+  return request;
+}
+
+
+/* -----------------------------------------
+   ERROR NORMALIZATION
+----------------------------------------- */
+
 function normalizeReasoningError(error) {
   if (
     error instanceof ContextBuilderError ||
-    error instanceof ReasoningEngineError
+    error instanceof ReasoningEngineError ||
+    error instanceof BrainOrchestratorError
   ) {
     return {
       code: error.code,
       retryable: Boolean(error.retryable),
       details: error.details ?? {},
-    };
-  }
-
-  if (error instanceof BrainOrchestratorError) {
-    return {
-      code: error.code,
-      retryable: error.retryable,
-      details: error.details,
     };
   }
 
@@ -134,6 +229,10 @@ function normalizeReasoningError(error) {
 }
 
 
+/* -----------------------------------------
+   CENTRAL BRAIN ORCHESTRATOR
+----------------------------------------- */
+
 export class BrainOrchestrator {
   constructor(options = {}) {
     this.config =
@@ -145,16 +244,28 @@ export class BrainOrchestrator {
     this.reasoner =
       options.reasoningEngine ?? reasoningEngine;
 
+
+    /* CONFIG VALIDATION */
+
     if (
       !this.config ||
       !this.config.features ||
-      typeof this.config.features.reasoning !== "boolean"
+      !this.config.limits ||
+      !this.config.language ||
+      typeof this.config.features.reasoning !== "boolean" ||
+      !Number.isSafeInteger(
+        this.config.limits.maxMessageLength
+      ) ||
+      this.config.limits.maxMessageLength < 1
     ) {
       throw new BrainOrchestratorError(
         "Valid Brain configuration is required.",
         "INVALID_CONFIG"
       );
     }
+
+
+    /* CONTEXT BUILDER VALIDATION */
 
     if (
       !this.context ||
@@ -166,6 +277,9 @@ export class BrainOrchestrator {
         "INVALID_CONTEXT_BUILDER"
       );
     }
+
+
+    /* REASONING ENGINE VALIDATION */
 
     if (
       !this.reasoner ||
@@ -179,10 +293,17 @@ export class BrainOrchestrator {
   }
 
 
+  /* ---------------------------------------
+     MAIN MESSAGE PROCESSING PIPELINE
+  --------------------------------------- */
+
   async process(input, options = {}) {
     let request = null;
 
     try {
+
+      /* STEP 1: CHECK BRAIN STATUS */
+
       if (!this.config.features.reasoning) {
         throw new BrainOrchestratorError(
           "AI Brain reasoning is disabled.",
@@ -190,16 +311,16 @@ export class BrainOrchestrator {
         );
       }
 
-      const normalized = validateInput(input);
 
-      /*
-       * STEP 1:
-       * Build the validated request.
-       *
-       * Context Builder creates or reuses the session,
-       * reads conversation history, validates the request,
-       * and stores the incoming user message.
-       */
+      /* STEP 2: VALIDATE USER INPUT */
+
+      const normalized = validateInput(
+        input,
+        this.config
+      );
+
+
+      /* STEP 3: BUILD CONVERSATION CONTEXT */
 
       request = this.context.build({
         message: normalized.message,
@@ -209,13 +330,12 @@ export class BrainOrchestrator {
       });
 
 
-      /*
-       * STEP 2:
-       * Send the request to the Reasoning Engine.
-       *
-       * The Reasoning Engine uses the Intent Classifier
-       * and Backend Client internally.
-       */
+      /* STEP 4: VALIDATE CONTEXT REQUEST */
+
+      validateContextRequest(request);
+
+
+      /* STEP 5: CONNECT TO REASONING ENGINE */
 
       const reasoningResult =
         await this.reasoner.reason(
@@ -224,10 +344,11 @@ export class BrainOrchestrator {
         );
 
 
+      /* STEP 6: VALIDATE REASONING RESULT */
+
       if (
-        !reasoningResult ||
-        typeof reasoningResult.message !== "string" ||
-        reasoningResult.message.trim().length === 0
+        !isPlainObject(reasoningResult) ||
+        !isNonEmptyString(reasoningResult.message)
       ) {
         throw new BrainOrchestratorError(
           "Reasoning Engine returned an invalid result.",
@@ -235,14 +356,20 @@ export class BrainOrchestrator {
         );
       }
 
+      if (
+        ![
+          "COMPLETED",
+          "NEEDS_CLARIFICATION",
+        ].includes(reasoningResult.status)
+      ) {
+        throw new BrainOrchestratorError(
+          "Reasoning Engine returned an unsupported status.",
+          "INVALID_REASONING_STATUS"
+        );
+      }
 
-      /*
-       * STEP 3:
-       * Store the assistant response.
-       *
-       * This ensures that the next request can retrieve
-       * the previous conversation from Conversation Memory.
-       */
+
+      /* STEP 7: STORE ASSISTANT RESPONSE */
 
       this.context.recordAssistantResponse(
         request.sessionId,
@@ -250,28 +377,37 @@ export class BrainOrchestrator {
       );
 
 
-      /*
-       * STEP 4:
-       * Build the standardized response.
-       */
+      /* STEP 8: DETERMINE FINAL STATUS */
 
       const status =
         reasoningResult.status === "NEEDS_CLARIFICATION"
           ? "NEEDS_CLARIFICATION"
           : "COMPLETED";
 
+
+      /* STEP 9: CREATE STANDARD RESPONSE */
+
       return createBrainResponse({
         requestId: request.requestId,
+
         status,
+
         message: reasoningResult.message,
+
         intent: reasoningResult.intent ?? null,
+
         clarification:
           reasoningResult.clarification ?? null,
 
         metadata: {
           source: request.source,
+
           language: request.language,
+
           sessionId: request.sessionId,
+
+          contextMessages:
+            request.context.history.length,
 
           backendUsed:
             Boolean(reasoningResult.backendUsed),
@@ -282,47 +418,104 @@ export class BrainOrchestrator {
           actionExecuted: false,
 
           orchestrator: "BRAIN_ORCHESTRATOR",
-          orchestratorVersion: "1.0.0",
+
+          orchestratorVersion: "1.1.0",
+
+          contractVersion: "1.0.0",
         },
       });
 
     } catch (error) {
-      /*
-       * STEP 5:
-       * Return a standardized failure response.
-       *
-       * Internal error details are not exposed
-       * as the user-facing message.
-       */
+
+      /* STEP 10: SAFE ERROR HANDLING */
 
       const normalizedError =
         normalizeReasoningError(error);
 
       return createBrainError(
         request?.requestId ?? null,
+
         normalizedError.code,
+
         "JARVIS AI Brain could not complete this request.",
+
         normalizedError.retryable
       );
     }
   }
+
+
+  /* ---------------------------------------
+     CONVERSATION HISTORY ACCESS
+  --------------------------------------- */
+
+  getConversationHistory(sessionId, options = {}) {
+    if (
+      !this.context ||
+      typeof this.context.getConversationHistory !== "function"
+    ) {
+      throw new BrainOrchestratorError(
+        "Conversation history access is unavailable.",
+        "HISTORY_ACCESS_UNAVAILABLE"
+      );
+    }
+
+    return this.context.getConversationHistory(
+      sessionId,
+      options
+    );
+  }
+
+
+  /* ---------------------------------------
+     CONVERSATION CLEAR
+  --------------------------------------- */
+
+  clearConversation(sessionId) {
+    if (
+      !this.context ||
+      typeof this.context.clearConversation !== "function"
+    ) {
+      throw new BrainOrchestratorError(
+        "Conversation clearing is unavailable.",
+        "CONVERSATION_CLEAR_UNAVAILABLE"
+      );
+    }
+
+    return this.context.clearConversation(
+      sessionId
+    );
+  }
 }
 
 
-/**
- * Factory:
- * Allows tests and other modules to inject
- * their own Context Builder and Reasoning Engine.
- */
+/* -----------------------------------------
+   FACTORY
+----------------------------------------- */
 
 export function createBrainOrchestrator(options = {}) {
   return new BrainOrchestrator(options);
 }
 
 
-/**
- * Default shared orchestrator instance.
- */
+/* -----------------------------------------
+   DEFAULT CENTRAL BRAIN INSTANCE
+----------------------------------------- */
 
 export const brainOrchestrator =
   createBrainOrchestrator();
+
+
+/* -----------------------------------------
+   PUBLIC PROCESSING FUNCTION
+----------------------------------------- */
+
+export async function processBrainRequest(
+  input,
+  options = {}
+) {
+  return brainOrchestrator.process(
+    input,
+    options
+  );
+}
