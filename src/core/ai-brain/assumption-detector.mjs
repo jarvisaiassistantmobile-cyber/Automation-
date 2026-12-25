@@ -1,7 +1,7 @@
 /**
  * JARVIS AI BRAIN
  * MODULE: ASSUMPTION DETECTOR
- * VERSION: 1.1.0
+ * VERSION: 1.2.0
  *
  * RESPONSIBILITIES:
  * 1. Detect missing information.
@@ -17,16 +17,12 @@
  */
 
 export class AssumptionDetectorError extends Error {
-  constructor(
-    message,
-    code = "ASSUMPTION_DETECTOR_ERROR"
-  ) {
+  constructor(message, code = "ASSUMPTION_DETECTOR_ERROR") {
     super(message);
     this.name = "AssumptionDetectorError";
     this.code = code;
   }
 }
-
 
 /* -----------------------------------------
    BASIC HELPERS
@@ -39,7 +35,6 @@ function isNonEmptyString(value) {
   );
 }
 
-
 function normalizeText(value) {
   return value
     .normalize("NFC")
@@ -47,20 +42,21 @@ function normalizeText(value) {
     .replace(/\s+/g, " ");
 }
 
+/* -----------------------------------------
+   TARGET DETECTION
+----------------------------------------- */
 
 function hasEnglishTarget(message) {
-  return /\b(?:open|close|delete|edit|update|send|move|launch|start|stop)\b\s+(?:(?:the|my|a|an)\s+)?[a-z0-9][a-z0-9._-]*/i.test(
+  return /\b(?:open|close|delete|edit|update|move|launch|start|stop)\b\s+(?:(?:the|my|a|an)\s+)?[a-z0-9][a-z0-9._-]*/i.test(
     message
   );
 }
-
 
 function hasTeluguTarget(message) {
-  return /(?:ఓపెన్ చేయి|తెరువు|మూసేయి|మూసివేయి|డిలీట్ చేయి|తొలగించు|ఎడిట్ చేయి|పంపు|మార్చు|ప్రారంభించు)\s*[\p{L}\p{N}][\p{L}\p{N}._-]*/u.test(
+  return /(?:ఓపెన్ చేయి|తెరువు|మూసేయి|మూసివేయి|డిలీట్ చేయి|తొలగించు|ఎడిట్ చేయి|ప్రారంభించు)\s*[\p{L}\p{N}][\p{L}\p{N}._-]*/u.test(
     message
   );
 }
-
 
 /* -----------------------------------------
    DETECTION RULES
@@ -71,10 +67,10 @@ const RULES = Object.freeze([
     id: "MISSING_TARGET",
 
     pattern:
-      /\b(open|close|delete|edit|update|send|move|launch|start|stop)\b/i,
+      /\b(open|close|delete|edit|update|move|launch|start|stop)\b/i,
 
     tePattern:
-      /(ఓపెన్ చేయి|తెరువు|మూసేయి|మూసివేయి|డిలీట్ చేయి|తొలగించు|ఎడిట్ చేయి|పంపు|మార్చు|ప్రారంభించు)/i,
+      /(ఓపెన్ చేయి|తెరువు|మూసేయి|మూసివేయి|డిలీట్ చేయి|తొలగించు|ఎడిట్ చేయి|ప్రారంభించు)/i,
 
     question:
       "Which specific app, file, item or target do you mean?",
@@ -90,7 +86,7 @@ const RULES = Object.freeze([
       /\b(send|message|email|share)\b/i,
 
     tePattern:
-      /(మెసేజ్ పంపు|సందేశం పంపు|ఈమెయిల్ పంపు|షేర్ చేయి)/i,
+      /(మెసేజ్ పంపు|సందేశం పంపు|ఈమెయిల్ పంపు|షేర్ చేయి|పంపు)/i,
 
     question:
       "Who should receive it?",
@@ -148,7 +144,6 @@ const RULES = Object.freeze([
   }
 ]);
 
-
 /* -----------------------------------------
    ANSWER DETECTION
 ----------------------------------------- */
@@ -166,7 +161,6 @@ function hasAnswer(message, rule) {
         /(యాప్|ఫైల్|కెమెరా|సెట్టింగ్స్|వాట్సాప్|జీమెయిల్|యూట్యూబ్|ఫోన్|మ్యాప్స్)/i.test(text)
       );
 
-
     case "MISSING_RECIPIENT":
       return (
         /\b(to|for)\s+[a-z][a-z0-9_-]*/i.test(text) ||
@@ -175,7 +169,6 @@ function hasAnswer(message, rule) {
         /(కు|కి|అమ్మకు|నాన్నకు|స్నేహితుడికి|ఫ్రెండ్‌కు)/i.test(text)
       );
 
-
     case "MISSING_TIME":
       return (
         /\b(at|every|daily|morning|evening|night)\b/i.test(text) ||
@@ -183,13 +176,11 @@ function hasAnswer(message, rule) {
         /(గంటలకు|ఉదయం|సాయంత్రం|రాత్రి|ప్రతిరోజు|రోజూ)/i.test(text)
       );
 
-
     case "MISSING_LOCATION":
       return (
         /\b(to|from|near|at|in)\s+[a-z][a-z0-9_-]*/i.test(text) ||
         /(హైదరాబాద్|మహబూబ్‌నగర్|ఇంటి దగ్గర|ఆఫీస్ దగ్గర)/i.test(text)
       );
-
 
     case "MISSING_DEVICE_TARGET":
       return (
@@ -197,12 +188,10 @@ function hasAnswer(message, rule) {
         /(వై.?ఫై|బ్లూటూత్|బ్రైట్‌నెస్|వాల్యూమ్|మొబైల్ డేటా|టార్చ్|హాట్‌స్పాట్|లొకేషన్)/i.test(text)
       );
 
-
     default:
       return false;
   }
 }
-
 
 /* -----------------------------------------
    ASSUMPTION DETECTOR
@@ -223,7 +212,6 @@ export class AssumptionDetector {
       );
     }
 
-
     if (!isNonEmptyString(input.message)) {
       throw new AssumptionDetectorError(
         "Message is required.",
@@ -231,16 +219,13 @@ export class AssumptionDetector {
       );
     }
 
-
     const message = normalizeText(input.message);
 
     const language = String(
       input.language ?? "UNKNOWN"
     ).toUpperCase();
 
-
     const candidates = [];
-
 
     for (const rule of RULES) {
 
@@ -248,16 +233,13 @@ export class AssumptionDetector {
         rule.pattern.test(message) ||
         rule.tePattern.test(message);
 
-
       if (!matched) {
         continue;
       }
 
-
       if (hasAnswer(message, rule)) {
         continue;
       }
-
 
       candidates.push(
         Object.freeze({
@@ -284,7 +266,7 @@ export class AssumptionDetector {
       );
     }
 
-
+    // Prevent duplicate clarification entries.
     const uniqueCandidates = [
       ...new Map(
         candidates.map(item => [
@@ -293,7 +275,6 @@ export class AssumptionDetector {
         ])
       ).values()
     ];
-
 
     return Object.freeze({
 
@@ -312,7 +293,6 @@ export class AssumptionDetector {
   }
 }
 
-
 /* -----------------------------------------
    FACTORY
 ----------------------------------------- */
@@ -321,14 +301,12 @@ export function createAssumptionDetector() {
   return new AssumptionDetector();
 }
 
-
 /* -----------------------------------------
    DEFAULT INSTANCE
 ----------------------------------------- */
 
 export const assumptionDetector =
   createAssumptionDetector();
-
 
 /* -----------------------------------------
    PUBLIC FUNCTION
